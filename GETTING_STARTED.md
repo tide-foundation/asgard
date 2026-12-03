@@ -110,6 +110,28 @@ On first start, Asgard requests a certificate for your backend from TideCloak, u
 
 The enrollment token works once. If the request was sent but its files were lost, download a fresh adapter config.
 
+To act on any of this — say, to tell an admin a request is waiting — add a handler with `OnEvent`:
+
+```csharp
+builder.AddAsgard()
+    .RequireTokenBinding(options => options.SupportBindings = Binding.DPoP)
+    .OnEvent(AsgardEvent.CertificateRequested, async context =>
+    {
+        // your own service - for example, one that emails your admins
+        var notifier = context.Services.GetRequiredService<IAdminNotifier>();
+        await notifier.NotifyAsync("A backend certificate request is waiting for approval in TideCloak.");
+    });
+```
+
+| Event | Raised when |
+| --- | --- |
+| `AsgardEvent.CertificateRequested` | the certificate request has been sent and waits for an admin |
+| `AsgardEvent.CertificateApproved` | the approved certificate has been collected and is in use |
+| `AsgardEvent.CertificateRequestedError` | sending the request failed — for example, the enrollment token was rejected |
+| `AsgardEvent.CertificateFetchError` | checking on or collecting the certificate failed — for example, TideCloak was unreachable |
+
+The error events are raised on every failed attempt, with the reason in `context.Exception`. Handlers run once the app starts, each with its own DI scope in `context.Services`. A handler that throws is logged and does not stop Asgard.
+
 Asgard keeps the keys and certificate in the app's working folder (`resource.key`, `tide.key`, `resource.crt`, `root.crt`). To keep them somewhere else — say, a volume that outlives a container — set `identity_key_path`, `tide_key_path`, `certificate_path`, `root_ca_path` and `certificate_request_path` in an `Asgard` configuration section.
 
 ### The DPoP confirmation page

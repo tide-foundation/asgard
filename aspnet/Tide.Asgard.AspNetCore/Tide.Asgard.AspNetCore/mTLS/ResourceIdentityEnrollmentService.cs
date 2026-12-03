@@ -18,6 +18,7 @@ internal sealed class ResourceIdentityEnrollmentService(
 	IResourceKeyProvider resourceKeyProvider,
 	CertificateRegisterSingleton register,
 	ResourceIdentityPaths paths,
+	AsgardEventDispatcher events,
 	ILogger<ResourceIdentityEnrollmentService> logger) : BackgroundService
 {
 	/// <summary>
@@ -37,6 +38,21 @@ internal sealed class ResourceIdentityEnrollmentService(
 		return TimeSpan.FromSeconds(seconds);
 	}
 
+	public override async Task StartAsync(CancellationToken cancellationToken)
+	{
+		try
+		{
+			await ResourceIdentityEnrollment.TryRegisterResourceIdentity(configurationSection, resourceKeyProvider, register, paths, events);
+		}
+		catch (Exception exception)
+		{
+			// Tidecloak being unreachable at startup is not fatal - the service retries
+			logger.LogWarning(exception, "Resource identity enrollment attempt failed at startup.");
+		}
+
+		await base.StartAsync(cancellationToken);
+	}
+
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{
 		// startup already collected the identity - there is nothing left to wait for
@@ -54,7 +70,7 @@ internal sealed class ResourceIdentityEnrollmentService(
 			{
 				try
 				{
-					if (await ResourceIdentityEnrollment.TryRegisterResourceIdentity(configurationSection, resourceKeyProvider, register, paths))
+					if (await ResourceIdentityEnrollment.TryRegisterResourceIdentity(configurationSection, resourceKeyProvider, register, paths, events))
 					{
 						logger.LogInformation("Resource identity enrolled. The Tidecloak mTLS client is now usable.");
 						return;

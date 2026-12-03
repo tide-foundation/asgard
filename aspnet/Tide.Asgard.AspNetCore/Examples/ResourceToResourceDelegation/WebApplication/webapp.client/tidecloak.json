@@ -1,6 +1,6 @@
 {
-  "realm": "a",
-  "auth-server-url": "http://localhost:8080/",
+  "realm": "julio-asgard-test",
+  "auth-server-url": "https://staging.dauth.me/",
   "ssl-required": "external",
   "resource": "webapp_login",
   "public-client": true,
@@ -8,27 +8,28 @@
   "jwk": {
     "keys": [
       {
-        "kid": "qGk7j1jpfZYoadeln65CcaC4ywQMl2HdeAFjKxaJKBk",
+        "kid": "FprqoLgv15u4X3OK_RFNqHA4STD5txhcUpmW9WQuOuk",
         "kty": "OKP",
         "alg": "EdDSA",
         "use": "sig",
         "crv": "Ed25519",
-        "x": "4XvMsZa6INp0VA-ZUwY7QYB8pc7KijsjctSbHvr7Cl4"
+        "x": "jOc-BkMkJWdersyM94x1cVizDyfnE-Lk9A9dAn3_nuM"
       }
     ]
   },
-  "backgroundUrl": "http://localhost:8080/realms/a/tide-idp-resources/images/BACKGROUND_IMAGE",
-  "logoUrl": "http://localhost:8080/realms/a/tide-idp-resources/images/LOGO",
-  "homeOrkUrl": "http://localhost:1001",
-  "vendorId": "13a11997-0024-4dd8-a8d7-15aa9ea56844",
-  "client-origin-auth-http://localhost:3000": "/i7d/0bBTD0BCAtMUWxBseAysds25vN7QBO36ywumV7KYkM66mWAE9H/x3GsKJzdTkItYPoC5zg5pvgW2lJICw==",
-  "client-origin-auth-http://localhost:8080": "INUOU9mpTBm7eFuYRL8ZZ8XZ6h8tQbp7oRLtwojzyAcrbg2sbqI0gCkK6rvkGt+RwAQTEH1gu2T2XH7VIVUcBQ==",
-  "gVVK": "E17BCCB196BA20DA74540F9953063B41807CA5CECA8A3B2372D49B1EFAFB0A5E",
-  "vvkId": "13a11997-0024-4dd8-a8d7-15aa9ea56844",
-  "orkUrl": "http://hostgateway:1001",
-  "payerPublic": "200000ff2ea65bfc04ca1c8882f3be8efdbdaf7255e268a0190646536d670f7ef6ca6e",
-  "obfGVVK": "E17BCCB196BA20DA74540F9953063B41807CA5CECA8A3B2372D49B1EFAFB0A5E",
-  "gVRKCertificate": "05EhfD+oEjMWE1XlnPToUzpVeH2V40530muDi/TS6Nv2zHmea8HyuC7EVMUDEUGrGoMspRhjQNBL+0jn/OY8Ag==",
+  "backgroundUrl": "https://staging.dauth.me/realms/julio-asgard-test/tide-idp-resources/images/BACKGROUND_IMAGE",
+  "logoUrl": "https://staging.dauth.me/realms/julio-asgard-test/tide-idp-resources/images/LOGO",
+  "homeOrkUrl": "https://sork1.tideprotocol.com",
+  "vendorId": "99c74ac1-46d6-4eef-bd89-3e72f21136df",
+  "client-origin-auth-http://localhost:3001": "8CO8fgALIRJXZrk8wenXsk9VRdPg3q09E8JZuXVSNSzSbae9zGxV1vK+7ITCllYOnzv6oeuXKRusYJLhz1GRCg==",
+  "client-origin-auth-http://localhost:3000": "2M30rVYW6RDQMUfyEEOnplG1PjwB6PqGLsk1viZrAti+pcTB7oNm7SBpXAl5MK1BHmjVH25O1KjB1CJoS+2/Cg==",
+  "client-origin-auth-https://staging.dauth.me": "JRFO9FFEDuDTl+83pUMv7HWcKhWO4Leuu9EAicku2RvSYUo2T3R4g93DO6/lMqgnkTrmmwTMDUBLngN5neGtDg==",
+  "gVVK": "8CE73E06432425675EAECC8CF78C757158B30F27E713E2E4F40F5D027DFF9EE3",
+  "vvkId": "99c74ac1-46d6-4eef-bd89-3e72f21136df",
+  "orkUrl": "https://sork1.tideprotocol.com",
+  "payerPublic": "20000011d6a0e8212d682657147d864b82d10e92776c15ead43dcfdc100ebf4dcfe6a8",
+  "obfGVVK": "8CE73E06432425675EAECC8CF78C757158B30F27E713E2E4F40F5D027DFF9EE3",
+  "gVRKCertificate": "pMA9cg02WES45sfWw4PjPpLvFg2pN+LkeR0EOMcNUw3zBELU5CosYW9g1wZkXgjIlVD971Jc21/DMSWHY59dAg==",
   "thresholdT": 3,
   "thresholdN": 5
 }

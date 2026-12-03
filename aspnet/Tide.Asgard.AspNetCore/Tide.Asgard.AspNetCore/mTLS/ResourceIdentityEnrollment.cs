@@ -18,7 +18,7 @@ namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
 
 /// <summary>Where the enrolled resource identity lives on disk. The resource key is not here - that belongs to the <see cref="IResourceKeyProvider"/>.</summary>
 internal sealed record ResourceIdentityPaths(string CertificatePath, string RootCaPath, string CertificateRequestPath);
-internal sealed record ResourceIdentity(X509Certificate2 Certificate, X509Certificate2 TrustBundle);
+internal sealed record ResourceIdentity(X509Certificate2 Certificate, X509Certificate2 TrustBundle, bool JustCollected);
 
 /// <summary>
 /// Gets this resource its mTLS identity: a certificate for its resource key, signed by the realm CA once an admin approves it.
@@ -29,17 +29,19 @@ internal static class ResourceIdentityEnrollment
 	/// One enrollment attempt. Publishes the mTLS credentials to <paramref name="register"/> and returns true once
 	/// Tidecloak has an approved certificate for this resource key; false while the request is still pending.
 	/// </summary>
-	internal static async Task<bool> TryRegisterResourceIdentity(IConfigurationSection configurationSection, IResourceKeyProvider resourceKeyProvider, CertificateRegisterSingleton register, ResourceIdentityPaths paths)
+	internal static async Task<bool> TryRegisterResourceIdentity(IConfigurationSection configurationSection, IResourceKeyProvider resourceKeyProvider, CertificateRegisterSingleton register, ResourceIdentityPaths paths, AsgardEventDispatcher events)
 	{
 		var identity = await EnrollResourceIdentity(
 			configurationSection,
 			GetBaseRealmUrl(configurationSection),
 			paths,
-			resourceKeyProvider);
+			resourceKeyProvider,
+			events);
 
 		if (identity == null) return false;
 
 		register.Register(CreateClientCertificate(identity.Certificate, resourceKeyProvider.GetResourceKey().IdentitySRK), identity.TrustBundle);
+		if (identity.JustCollected) await events.Raise(AsgardEvent.CertificateApproved);
 		return true;
 	}
 
@@ -49,7 +51,7 @@ internal static class ResourceIdentityEnrollment
 	/// Tidecloak has approved it. Safe to call on every startup - each step is skipped once its output is on disk -
 	/// and safe to call repeatedly. Null means the request is still waiting on approval.
 	/// </summary>
-	private static async Task<ResourceIdentity?> EnrollResourceIdentity(IConfigurationSection configurationSection, string baseRealmUrl, ResourceIdentityPaths paths, IResourceKeyProvider resourceKeyProvider)
+	private static async Task<ResourceIdentity?> EnrollResourceIdentity(IConfigurationSection configurationSection, string baseRealmUrl, ResourceIdentityPaths paths, IResourceKeyProvider resourceKeyProvider, AsgardEventDispatcher events)
 	{
 		var (identityKey, tideKey) = GetOrCreateResourceKey(resourceKeyProvider);
 
@@ -63,60 +65,78 @@ internal static class ResourceIdentityEnrollment
 		bool justCreated = false;
 		if (!File.Exists(paths.CertificateRequestPath))
 		{
-			var enrollmentToken = configurationSection["enrollment_token"] ?? throw new InvalidOperationException("'enrollment_token' required in configuration");
-
-			using var signingKey = ToECDsa(identityKey);
-			var certificateRequest = new CertificateRequest(new X500DistinguishedName($"CN=client_{GetClientId(configurationSection)}"), signingKey, HashAlgorithmName.SHA256);
-
-			// add tide key as subjectAltPublicKeyInfo
-			certificateRequest.CertificateExtensions.Add(new X509Extension(new Oid("2.5.29.72"), tideKey.ToSubjectPublicKeyInfoBytes(), critical: false)); // OID for subjectAltPublicKeyInfo
-
-			httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", enrollmentToken);
-			var enrollResponse = await httpClient.PostAsync(baseRealmUrl + "tide-server-identity/request", new StringContent(certificateRequest.CreateSigningRequestPem()));
-			if (!enrollResponse.IsSuccessStatusCode)
+			try
 			{
-				throw enrollResponse.StatusCode switch
+				var enrollmentToken = configurationSection["enrollment_token"] ?? throw new InvalidOperationException("'enrollment_token' required in configuration");
+
+				using var signingKey = ToECDsa(identityKey);
+				var certificateRequest = new CertificateRequest(new X500DistinguishedName($"CN=client_{GetClientId(configurationSection)}"), signingKey, HashAlgorithmName.SHA256);
+
+				// add tide key as subjectAltPublicKeyInfo
+				certificateRequest.CertificateExtensions.Add(new X509Extension(new Oid("2.5.29.72"), tideKey.ToSubjectPublicKeyInfoBytes(), critical: false)); // OID for subjectAltPublicKeyInfo
+
+				httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", enrollmentToken);
+				var enrollResponse = await httpClient.PostAsync(baseRealmUrl + "tide-server-identity/request", new StringContent(certificateRequest.CreateSigningRequestPem()));
+				if (!enrollResponse.IsSuccessStatusCode)
 				{
-					HttpStatusCode.Unauthorized => new InvalidOperationException("Invalid enrollment token"),
-					HttpStatusCode.BadRequest => new InvalidOperationException($"Issue with making enrollment request: {await enrollResponse.Content.ReadAsStringAsync()}"),
-					_ => new InvalidOperationException($"Failed to enroll certificate: {enrollResponse.StatusCode}"),
+					throw enrollResponse.StatusCode switch
+					{
+						HttpStatusCode.Unauthorized => new InvalidOperationException("Invalid enrollment token"),
+						HttpStatusCode.BadRequest => new InvalidOperationException($"Issue with making enrollment request: {await enrollResponse.Content.ReadAsStringAsync()}"),
+						_ => new InvalidOperationException($"Failed to enroll certificate: {enrollResponse.StatusCode}"),
+					};
+				}
+
+				// written only once the request is in - its presence is what stops the next startup from enrolling again
+				File.WriteAllText(paths.CertificateRequestPath, certificateRequest.CreateSigningRequestPem());
+				httpClient.DefaultRequestHeaders.Authorization = null;
+				justCreated = true;
+			}
+			catch (Exception exception)
+			{
+				await events.Raise(AsgardEvent.CertificateRequestedError, exception);
+				throw;
+			}
+
+			await events.Raise(AsgardEvent.CertificateRequested);
+		}
+
+		try
+		{
+			// requested, but not collected yet -> ask Tidecloak whether it has been signed
+			var statusResponse = await httpClient.GetAsync(baseRealmUrl + $"tide-server-identity/status?fingerprint={Uri.EscapeDataString(GetResourceKeyFingerprint(identityKey))}");
+			if (!statusResponse.IsSuccessStatusCode)
+			{
+				throw statusResponse.StatusCode switch
+				{
+					HttpStatusCode.NotFound => new InvalidOperationException($"Tidecloak has no record of the certificate request in '{paths.CertificateRequestPath}'. Delete it to enroll again."),
+					_ => new InvalidOperationException($"Failed to find certificate: {statusResponse.StatusCode}"),
 				};
 			}
 
-			// written only once the request is in - its presence is what stops the next startup from enrolling again
-			File.WriteAllText(paths.CertificateRequestPath, certificateRequest.CreateSigningRequestPem());
-			httpClient.DefaultRequestHeaders.Authorization = null;
-			justCreated = true;
-		}
-
-		// requested, but not collected yet -> ask Tidecloak whether it has been signed
-		var statusResponse = await httpClient.GetAsync(baseRealmUrl + $"tide-server-identity/status?fingerprint={Uri.EscapeDataString(GetResourceKeyFingerprint(identityKey))}");
-		if (!statusResponse.IsSuccessStatusCode)
-		{
-			throw statusResponse.StatusCode switch
+			var resourceIdentityResponse = JsonSerializer.Deserialize<ResourceIdentityResponse>(await statusResponse.Content.ReadAsStringAsync()) ?? throw new InvalidOperationException("Failed to deserialize resource identity response");
+			if (resourceIdentityResponse.status != ACTIVE_RESOURCE_IDENTITY_STATUS)
 			{
-				HttpStatusCode.NotFound => new InvalidOperationException($"Tidecloak has no record of the certificate request in '{paths.CertificateRequestPath}'. Delete it to enroll again."),
-				_ => new InvalidOperationException($"Failed to find certificate: {statusResponse.StatusCode}"),
-			};
-		}
+				if (justCreated) Console.WriteLine("Certificate request submitted to Tidecloak. Approve it in Tidecloak to finish enrollment.");
+				return null;
+			}
 
-		var resourceIdentityResponse = JsonSerializer.Deserialize<ResourceIdentityResponse>(await statusResponse.Content.ReadAsStringAsync()) ?? throw new InvalidOperationException("Failed to deserialize resource identity response");
-		if (resourceIdentityResponse.status != ACTIVE_RESOURCE_IDENTITY_STATUS)
+			var certificate = X509Certificate2.CreateFromPem(resourceIdentityResponse.GetCertificate());
+			var trustBundle = X509Certificate2.CreateFromPem(resourceIdentityResponse.GetRootCa());
+			VerifyResourceIdentity(certificate, trustBundle, configurationSection, identityKey);
+
+			File.WriteAllBytes(paths.CertificatePath, certificate.Export(X509ContentType.Cert));
+			File.WriteAllBytes(paths.RootCaPath, trustBundle.Export(X509ContentType.Cert));
+
+			File.Delete(paths.CertificateRequestPath);
+
+			return new ResourceIdentity(certificate, trustBundle, JustCollected: true);
+		}
+		catch (Exception exception)
 		{
-			if (justCreated) Console.WriteLine("Certificate request submitted to Tidecloak. Approve it in Tidecloak to finish enrollment.");
-			return null;
+			await events.Raise(AsgardEvent.CertificateFetchError, exception);
+			throw;
 		}
-
-		var certificate = X509Certificate2.CreateFromPem(resourceIdentityResponse.GetCertificate());
-		var trustBundle = X509Certificate2.CreateFromPem(resourceIdentityResponse.GetRootCa());
-		VerifyResourceIdentity(certificate, trustBundle, configurationSection, identityKey);
-
-		File.WriteAllBytes(paths.CertificatePath, certificate.Export(X509ContentType.Cert));
-		File.WriteAllBytes(paths.RootCaPath, trustBundle.Export(X509ContentType.Cert));
-
-		File.Delete(paths.CertificateRequestPath);
-
-		return new ResourceIdentity(certificate, trustBundle);
 	}
 
 	/// <summary>
@@ -131,7 +151,7 @@ internal static class ResourceIdentityEnrollment
 		var trustBundle = X509CertificateLoader.LoadCertificateFromFile(paths.RootCaPath);
 		VerifyResourceIdentity(certificate, trustBundle, configurationSection, resourceKey);
 
-		return new ResourceIdentity(certificate, trustBundle);
+		return new ResourceIdentity(certificate, trustBundle, JustCollected: false);
 	}
 
 	/// <summary>

@@ -20,32 +20,20 @@ namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
 internal static class MTLSClientSetup
 {
 	/// <summary>
-	/// Registers this resource's mTLS credentials: enrolls them now if Tidecloak has already approved the certificate,
-	/// and keeps trying in the background if it has not.
+	/// Registers this resource's mTLS credentials and the service that enrolls them.
 	/// </summary>
-	internal static async Task AddResourceIdentity(IServiceCollection services, IConfigurationSection configurationSection, IResourceKeyProvider resourceKeyProvider, ResourceIdentityPaths identityPaths)
+	internal static void AddResourceIdentity(IServiceCollection services, IConfigurationSection configurationSection, ResourceIdentityPaths identityPaths)
 	{
-		// the register is the http client's only source of mTLS credentials. It is created here so the same instance
-		// can be filled in now if the identity is ready, or later by the background enrollment service if it is not.
-		var register = new CertificateRegisterSingleton();
-		services.AddSingleton(register);
-
-		try
-		{
-			await ResourceIdentityEnrollment.TryRegisterResourceIdentity(configurationSection, resourceKeyProvider, register, identityPaths);
-		}
-		catch (Exception exception)
-		{
-			// Tidecloak being unreachable at startup is not fatal - the service retries
-			Console.WriteLine($"[mTLS] enrollment attempt failed at startup: {exception.Message}");
-		}
+		services.AddSingleton<CertificateRegisterSingleton>();
+		services.TryAddSingleton<AsgardEventDispatcher>();
 
 		// keeps trying on the configured interval, so an approval that lands after startup does not need a restart
 		services.AddHostedService(serviceProvider => new ResourceIdentityEnrollmentService(
 			configurationSection,
 			serviceProvider.GetRequiredService<IResourceKeyProvider>(),
-			register,
+			serviceProvider.GetRequiredService<CertificateRegisterSingleton>(),
 			identityPaths,
+			serviceProvider.GetRequiredService<AsgardEventDispatcher>(),
 			serviceProvider.GetRequiredService<ILogger<ResourceIdentityEnrollmentService>>())
 			);
 	}

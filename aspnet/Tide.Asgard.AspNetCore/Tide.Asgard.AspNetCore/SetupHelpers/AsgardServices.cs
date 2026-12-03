@@ -94,7 +94,7 @@ internal static class AsgardServices
 		MTLSClientSetup.AddResourceClients(services);
 
 		// enroll this resource's mTLS identity, or keep trying in the background until Tidecloak approves it
-		MTLSClientSetup.AddResourceIdentity(services, configurationSection, resourceKeyProvider, GetResourceIdentityPaths(config)).GetAwaiter().GetResult();
+		MTLSClientSetup.AddResourceIdentity(services, configurationSection, GetResourceIdentityPaths(config));
 
 		// add the tidecloak client with correct credentials 
 		MTLSClientSetup.AddTidecloakClient(services, baseRealmUrl, GetRealm(configurationSection));

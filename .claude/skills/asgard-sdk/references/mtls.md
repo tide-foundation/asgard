@@ -12,8 +12,11 @@
 4. Once approved it saves `resource.crt` and `root.crt`, checks the root's key is the realm's Tide key, and starts using
    them - no restart needed.
 
-The code: `mTLS/ResourceIdentityEnrollment.cs` (one attempt), `mTLS/ResourceIdentityEnrollmentService.cs` (the
-background retries) and `mTLS/MTLSClientSetup.cs` (registration). It all starts from `RequireTokenBinding`.
+The code: `mTLS/ResourceIdentityEnrollment.cs` (one attempt), `mTLS/ResourceIdentityEnrollmentService.cs` (the first
+attempt in `StartAsync`, before Kestrel listens, then the background retries) and `mTLS/MTLSClientSetup.cs`
+(registration). It all starts from `RequireTokenBinding`. Apps react to enrollment with
+`.OnEvent(AsgardEvent.X, handler)` (`SetupHelpers/EventHandlersSetup.cs`); `AsgardEventDispatcher` runs the handlers,
+each in its own DI scope, and logs any that throw.
 
 Where the files go - all in the **`Asgard`** config section (the `Keycloak` section is only the downloaded adapter):
 `identity_key_path`, `tide_key_path`, `certificate_request_path`, `certificate_path`, `root_ca_path`. Defaults are
