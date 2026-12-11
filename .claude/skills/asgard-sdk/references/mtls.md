@@ -21,9 +21,15 @@ Where the files go - all in the **`Asgard`** config section (the `Keycloak` sect
 
 ## Talking to TideCloak
 
-The named HttpClient `"Tidecloak"` calls `https://{realm}.client.{auth-server-url host}:8443/realms/{realm}/` with the
-backend's certificate, and trusts only the realm root CA. For a local TideCloak, `{realm}.client.localhost` needs a
-`/etc/hosts` entry.
+The named HttpClient `"Tidecloak"` calls `https://{DomainSafeRealmName}.client.{auth-server-url host}:8443/realms/{realm}/`
+with the backend's certificate, and trusts only the realm root CA. `{DomainSafeRealmName}` is SHA-256 over the realm
+name's UTF-8 bytes (case kept, nothing normalised), in lowercase RFC 4648 base32 without padding - 52 characters
+(`Cryptide.Tools.RealmHostName.DomainSafeRealmName`) - and the host is lowercased without its port. `MTLSClientSetup`
+gets the name from `Cryptide.Tools.RealmHostName.Build` in ork's Cryptide, the same code the ORKs certify the realm's
+server certificate with; its vectors are tested in ork (`Ork.Tests/Cryptide`). It refuses an `auth-server-url` whose
+host is an IP address, not ASCII, or ends with a dot, so `AddAsgard` throws at startup for one. The path keeps the plain
+realm name. For a local TideCloak, `{DomainSafeRealmName}.client.localhost` needs a `/etc/hosts` entry -
+GETTING_STARTED.md has the one-liner. The test suite's copy of the rule is `tests/aspnet/lib/realm-host.ts`.
 
 ## The certificates
 
@@ -32,7 +38,7 @@ All are signed by the ORK cohort (see `ResourceIdentitySignRequest.cs` in `~/pro
 | Certificate | Subject | Usage | SAN |
 |---|---|---|---|
 | Realm root CA (`root.crt`) | `CN=realm_{realm}_ca`, Ed25519, `pathlen:0` | signs certificates | none |
-| TideCloak's mTLS server | `CN=realm_{realm}` | server auth | `DNS:{realm}.client.{host}` |
+| TideCloak's mTLS server | `CN=realm_{realm}` | server auth | `DNS:{DomainSafeRealmName}.client.{host}` |
 | A resource (`resource.crt`) | `CN=client_{clientId}` - exactly that, nothing else | server + client auth | `URI:urn:tide:client:{client uuid}` |
 
 Resource certificates have **no DNS name**, so you can't check them by hostname - check the subject instead. The root is

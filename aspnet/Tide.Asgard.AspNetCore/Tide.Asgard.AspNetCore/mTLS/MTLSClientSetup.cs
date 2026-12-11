@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0. See LICENSE-APACHE-2.0 in the project root.
 // Modifications Copyright (c) Tide Foundation Limited.
 
+using Cryptide.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -57,13 +58,28 @@ internal static class MTLSClientSetup
 	/// </summary>
 	internal static void AddTidecloakClient(IServiceCollection services, string baseRealmUrl, string realm)
 	{
-		// The reverse proxy in front of Tidecloak serves each realm on its own "{realm}.client.{domain}" vhost and
-		// selects that realm's certificate from the server name.
+		// The reverse proxy in front of Tidecloak serves each realm on its own "{DomainSafeRealmName}.client.{domain}"
+		// vhost and selects that realm's certificate from the server name. The name comes from Cryptide, which the ORKs
+		// certify it with too; it refuses a Tidecloak host that is an IP address, not ASCII, or ends with a dot.
 		var configuredUri = new Uri(baseRealmUrl);
+		string realmHost;
+		try
+		{
+			realmHost = RealmHostName.Build(realm, configuredUri);
+		}
+		catch (ArgumentException exception) when (exception.ParamName == "frontend")
+		{
+			// Cryptide refuses the host under its 'frontend' parameter; a realm name it cannot encode is not caught here.
+			// Only the host is named - the rest of the url can carry user info.
+			throw new InvalidOperationException(
+				$"The Tidecloak 'auth-server-url' host '{configuredUri.Host}' must be a DNS host name: not an IP address, without a trailing dot, and ASCII only (punycode for an internationalised name)",
+				exception);
+		}
+
 		var realmUri = new UriBuilder(configuredUri)
 		{
 			Scheme = Uri.UriSchemeHttps,
-			Host = $"{realm}.client.{configuredUri.Host}",
+			Host = realmHost,
 			Port = 8443
 		}.Uri;
 

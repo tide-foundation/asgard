@@ -9,8 +9,9 @@ name: resource-to-resource-delegation
 services:
   # The network both apps share, standing in for your machine's. Their adapter configs find TideCloak at
   # localhost:8080 and the Tide network's ORKs at localhost:1001-1005, and Asgard reaches TideCloak over mTLS at
-  # {realm}.client.localhost:8443 - but inside a container, localhost is the container. This forwards those ports to
-  # your machine, so localhost means the same to the apps as it does to dotnet run.
+  # {DomainSafeRealmName}.client.localhost:8443, where {DomainSafeRealmName} is the realm's name hashed (see README.md) -
+  # but inside a container, localhost is the container. This forwards those ports to your machine, so localhost means the
+  # same to the apps as it does to dotnet run.
   network:
     image: alpine/socat:1.8.0.3
     entrypoint: ["sh", "-c"]
@@ -22,7 +23,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway" # your machine - Docker Desktop has this name already, Docker on Linux does not
       - "hostgateway:host-gateway" # your machine again, by the name TideCloak gives the ORKs (orkUrl)
-      - "${TIDECLOAK_REALM:?Set TIDECLOAK_REALM in .env to your TideCloak realm's name}.client.localhost:127.0.0.1"
+      - "${TIDECLOAK_DOMAIN_SAFE_REALM_NAME:?Set TIDECLOAK_DOMAIN_SAFE_REALM_NAME in .env to your TideCloak realm's DomainSafeRealmName - see README.md}.client.localhost:127.0.0.1"
     ports:
       - "3000:3000" # the web application. The analytics service is only reachable from it
 

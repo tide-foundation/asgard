@@ -5,6 +5,7 @@ import * as http from 'node:http';
 import * as https from 'node:https';
 import * as path from 'node:path';
 import type { APIRequestContext } from '@playwright/test';
+import { realmMtlsHost } from './realm-host';
 import { KC_BASE_URL, downloadAdaptorConfig } from './tidecloak';
 
 /**
@@ -200,9 +201,10 @@ export async function exchangeOverMTLS(
   subjectToken: string,
   audience: string,
 ): Promise<string> {
-  // TideCloak serves each realm's mTLS endpoint on its own {realm}.client.{host} name, on the TideCloak host
+  // TideCloak serves each realm's mTLS endpoint on its own {DomainSafeRealmName}.client.{host} name (see
+  // realm-host.ts), on the TideCloak host
   const base = new URL(KC_BASE_URL);
-  const vhost = `${realm}.client.${base.hostname}`;
+  const vhost = realmMtlsHost(realm, base);
   const request = form({
     grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
     client_id: resource.clientId,

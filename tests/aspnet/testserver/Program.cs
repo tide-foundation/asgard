@@ -62,13 +62,16 @@ builder
 // ---------------------------------------------------------------------------
 // mTLS VHOST RESOLUTION (test environment only)
 //
-// AddAsgard's "Tidecloak" http client talks to https://{realm}.client.{host}:8443
+// AddAsgard's "Tidecloak" http client talks to
+// https://{DomainSafeRealmName}.client.{host}:8443, where {DomainSafeRealmName} is
+// the realm name's SHA-256 in lowercase base32 (Cryptide.Tools.RealmHostName)
 // — the reverse proxy picks the realm's certificate from the TLS server name.
 // With the local stack {host} is "localhost", and the Playwright suite mints a
 // fresh realm name every run, so the vhost is something like
-// iga-mtls-exchange-mt8251050.client.localhost — which glibc will NOT resolve
-// (only bare "localhost" is special; subdomains need a wildcard resolver or an
-// /etc/hosts line that cannot be pre-written for a random name).
+// hcczr2y3p52zfetvxj2ionka7ib2fgr5oanz7ik2xdv6j5oyh6ya.client.localhost (for
+// realm iga-mtls-exchange-mt8251050) — which glibc will NOT resolve (only bare
+// "localhost" is special; subdomains need a wildcard resolver or an /etc/hosts
+// line that cannot be pre-written for a random name).
 //
 // Rather than require a machine-level DNS tweak, dial the CONFIGURED host's
 // address for any "*.client.{host}" name. Only the TCP destination changes: the

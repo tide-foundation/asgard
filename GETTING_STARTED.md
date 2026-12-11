@@ -16,11 +16,13 @@ The steps follow the [StandardResourceDelegation](aspnet/Tide.Asgard.AspNetCore/
 Give the public client an **audience mapper** targeting the backend client — it stamps the backend's name into every login token, which is what makes your backend accept tokens from your login page.
 
 > [!NOTE]
-> **Running TideCloak locally?** Asgard reaches TideCloak for mTLS at `https://{realm}.client.localhost:8443`, a name your computer does not resolve by itself. Add it to `/etc/hosts`, using your realm's name:
+> **Running TideCloak locally?** Asgard reaches TideCloak for mTLS at `https://{DomainSafeRealmName}.client.localhost:8443`, where `{DomainSafeRealmName}` is your realm's name hashed with SHA-256 and written in lowercase base32 - a name your computer does not resolve by itself. This works it out for a realm named `myrealm` and adds it to `/etc/hosts`:
 >
+> ```bash
+> echo "127.0.0.1   $(printf '%s' 'myrealm' | openssl dgst -sha256 -binary | base32 -w0 | tr -d '=' | tr 'A-Z' 'a-z').client.localhost" | sudo tee -a /etc/hosts
 > ```
-> 127.0.0.1   {realm}.client.localhost
-> ```
+>
+> For `myrealm` that is `oyrwh4bw5lgj7umz3237a5737o22fd725t42zescilu5r7zqhika.client.localhost`.
 
 ## 1. Add the adapter config to your app
 

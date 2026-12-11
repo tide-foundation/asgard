@@ -24,18 +24,26 @@
   <ItemGroup>
     <PackageReference Include="Keycloak.AuthServices.Authentication" Version="2.9.0" />
     <PackageReference Include="Keycloak.AuthServices.Authorization" Version="2.9.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <!-- Microsoft.IdentityModel.Tokens asks for 10.0.2, which has CVE-2026-128145 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
+
+  <PropertyGroup>
+    <!-- private only while packing (dotnet pack sets _IsPacking): the package carries these projects itself, while
+         projects that reference this one still get them passed on -->
+    <BundledProjectPrivateAssets Condition="'$(_IsPacking)' == 'true'">all</BundledProjectPrivateAssets>
+  </PropertyGroup>
 
   <ItemGroup>
     <!-- packed into this package's lib folder, so their package references are listed here too -->
-    <ProjectReference Include="..\..\..\..\project\ork\Ork.Clients\Ork.Clients.csproj" PrivateAssets="all" />
-    <ProjectReference Include="..\Tide.Asgard.Core\Tide.Asgard.Core.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\..\..\project\ork\Ork.Clients\Ork.Clients.csproj" PrivateAssets="$(BundledProjectPrivateAssets)" />
+    <ProjectReference Include="..\Tide.Asgard.Core\Tide.Asgard.Core.csproj" PrivateAssets="$(BundledProjectPrivateAssets)" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
     <PackageReference Include="LazyCache.AspNetCore" Version="2.4.0" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
   </ItemGroup>
 
   <Target Name="PackReferencedProjects" DependsOnTargets="ResolveReferences">

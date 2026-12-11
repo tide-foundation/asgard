@@ -62,8 +62,10 @@ URIs and web origins are registered against.
 
 ### Realm vhosts and DNS
 
-The library's mTLS client talks to `https://<realm>.client.localhost:8443`, and
-the suite mints a new realm name every run — a name glibc does not resolve
+The library's mTLS client talks to `https://<DomainSafeRealmName>.client.localhost:8443`,
+where `<DomainSafeRealmName>` is the realm name's SHA-256 in lowercase base32 (`Cryptide.Tools.RealmHostName`
+in ork, mirrored by `lib/realm-host.ts` in the suite), and the suite mints a new realm name
+every run — a name glibc does not resolve
 (only bare `localhost` is special). `Program.cs` therefore adds a
 `ConnectCallback` to that client which dials the configured `auth-server-url`
 host for any `*.client.<host>` name, leaving the Host header and TLS SNI on the
