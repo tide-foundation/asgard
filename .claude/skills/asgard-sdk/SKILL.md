@@ -67,7 +67,7 @@ for each one before you use it, and never write comments that talk about "old" o
 | `503` + `Asgard-Exception: ResourceIdentityNotRegistered` | The backend's certificate is waiting for approval. Approve it in TideCloak; Asgard collects it within a minute, no restart |
 | `401` + `Asgard-Exception: DelegationProofNotFound` | The action has no `[RequireExchangeApproval]`, or the browser didn't call through `IAMService.fetch` with `Authorization: Bearer <token>` |
 | "Invalid enrollment token" at startup | The one-time token is used up. Download a fresh adapter config |
-| `Name or service not known` for `{realm}.client.localhost` | Add `127.0.0.1 {realm}.client.localhost` to `/etc/hosts` (local TideCloak only) |
+| `Name or service not known` for `{DomainSafeRealmName}.client.localhost` | Add `127.0.0.1 {DomainSafeRealmName}.client.localhost` to `/etc/hosts` (local TideCloak only). `{DomainSafeRealmName}` is the realm name hashed - see GETTING_STARTED.md for the one-liner |
 | 500: "Unable to resolve service for type TidecloakPolicyProvider" | Add `builder.Services.AddScoped<TidecloakPolicyProvider>();` |
 | Build error "No file exists for the asset ... wwwroot/assets" | The server csproj needs `<DefaultItemExcludes>$(DefaultItemExcludes);wwwroot\**</DefaultItemExcludes>` |
 | `Cannot load library libgssapi_krb5.so.2` in a container | Harmless: Npgsql tries Kerberos first, then connects normally |

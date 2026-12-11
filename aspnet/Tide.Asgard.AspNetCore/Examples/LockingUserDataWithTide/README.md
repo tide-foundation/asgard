@@ -1,11 +1,13 @@
 # Lock user data on an Asgard protected server, using programmable policies.
 
 > [!NOTE]
-> **Running TideCloak locally?** Asgard contacts TideCloak for mTLS at `https://{realm}.client.localhost:8443`, a name your computer does not resolve by itself. Add it to `/etc/hosts`, using your realm's name, so the Asgard server can reach TideCloak:
+> **Running TideCloak locally?** Asgard contacts TideCloak for mTLS at `https://{DomainSafeRealmName}.client.localhost:8443`, where `{DomainSafeRealmName}` is your realm's name hashed with SHA-256 and written in lowercase base32 - a name your computer does not resolve by itself. So the Asgard server can reach TideCloak, this works it out for a realm named `myrealm` and adds it to `/etc/hosts`:
 >
+> ```bash
+> echo "127.0.0.1   $(printf '%s' 'myrealm' | openssl dgst -sha256 -binary | base32 -w0 | tr -d '=' | tr 'A-Z' 'a-z').client.localhost" | sudo tee -a /etc/hosts
 > ```
-> 127.0.0.1   {realm}.client.localhost
-> ```
+>
+> For `myrealm` that is `oyrwh4bw5lgj7umz3237a5737o22fd725t42zescilu5r7zqhika.client.localhost`.
 
 A React page ([App.jsx](lockinguserdatawithtide.client/src/App.jsx)) logs the user in with tidecloak-js and calls the backend's one endpoint, `POST /lock` ([Program.cs](LockingUserDataWithTide.Server/Program.cs)). The backend creates the policy when it starts, and adds it to TideCloak the first time something is locked. `POST /lock` then locks the text the user typed under that policy and returns the cipher - the Tide Network does the locking, so the backend never holds the key, and it stores nothing. The flow is drawn in [Encryption](../../../../README.md#encryption). To read locked data back, see [Unlock data](../../../../USAGE.md#unlock-data) in the usage guide.
 

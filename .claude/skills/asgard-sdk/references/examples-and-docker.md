@@ -40,15 +40,16 @@ TideCloak runs in Docker as `tidecloakP` (ports 8080 and 8443), the ORKs on `loc
 ## Docker: `ResourceToResourceDelegation/compose.yaml`
 
 ```
-echo "TIDECLOAK_REALM=<realm>" > .env   # .env is gitignored, so each developer creates it
-docker compose up --build               # web app on http://localhost:3000
+# .env is gitignored, so each developer creates it
+echo "TIDECLOAK_DOMAIN_SAFE_REALM_NAME=$(printf '%s' '<realm>' | openssl dgst -sha256 -binary | base32 -w0 | tr -d '=' | tr 'A-Z' 'a-z')" > .env
+docker compose up --build   # web app on http://localhost:3000
 ```
 
 What's in it, and why:
 
 - **`network`** - a small socat container both apps share. Inside a container `localhost` is the container, so it
-  forwards `localhost:8080`, `8443` and `1001`-`1005` to the host, maps `{realm}.client.localhost` to itself (hence
-  `TIDECLOAK_REALM`) and `hostgateway` to the host. The apps keep the same URLs as with `dotnet run`.
+  forwards `localhost:8080`, `8443` and `1001`-`1005` to the host, maps `{DomainSafeRealmName}.client.localhost` to itself
+  (hence `TIDECLOAK_DOMAIN_SAFE_REALM_NAME`, the realm name hashed - compose cannot hash it) and `hostgateway` to the host. The apps keep the same URLs as with `dotnet run`.
 - **`webapp`, `analytics`** - built with the SDK folder as context, plus named build contexts for the sibling checkouts
   (`ork`, `tidecloak-js`, `heimdall`, `tide-js`), laid out under `/root` the same way as in the home folder so every
   relative link resolves. The Dockerfile deletes `prepare` from its copy of tidecloak-js's `package.json`, because npm
