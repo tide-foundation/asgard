@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
 
     <PackageId>Tide.Asgard.AspNetCore.Authentication</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Tide Foundation Limited</Authors>
     <Company>Tide Foundation Limited</Company>
     <Description>ASP.NET Core authentication SDK for Tidecloak. Extends Keycloak.AuthServices with Ed25519 signing-key support and an OAuth 2.0 Token Exchange client. Derived from the Auth0 ASP.NET Core Authentication API (Apache-2.0).</Description>
@@ -18,21 +18,43 @@
     <RepositoryType>git</RepositoryType>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackReferencedProjects</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Keycloak.AuthServices.Authentication" Version="2.9.0" />
     <PackageReference Include="Keycloak.AuthServices.Authorization" Version="2.9.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.7" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.7" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <!-- Microsoft.IdentityModel.Tokens asks for 10.0.2, which has CVE-2026-128145 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\Tide.Asgard.Core\Tide.Asgard.Core.csproj" />
-  </ItemGroup>
+  <PropertyGroup>
+    <!-- private only while packing (dotnet pack sets _IsPacking): the package carries these projects itself, while
+         projects that reference this one still get them passed on -->
+    <BundledProjectPrivateAssets Condition="'$(_IsPacking)' == 'true'">all</BundledProjectPrivateAssets>
+  </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="ClientCeritifcation\Views\index.html" />
+    <!-- packed into this package's lib folder, so their package references are listed here too -->
+    <ProjectReference Include="..\..\..\..\project\ork\Ork.Clients\Ork.Clients.csproj" PrivateAssets="$(BundledProjectPrivateAssets)" />
+    <ProjectReference Include="..\Tide.Asgard.Core\Tide.Asgard.Core.csproj" PrivateAssets="$(BundledProjectPrivateAssets)" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
+    <PackageReference Include="LazyCache.AspNetCore" Version="2.4.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
+  </ItemGroup>
+
+  <Target Name="PackReferencedProjects" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference')->WithMetadataValue('Extension', '.dll'))" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <!-- UseTide_over_DPoP serves the page from the Tide.Asgard.AspNetCore.DPoP.Views namespace -->
+    <EmbeddedResource Include="DPoP\Views\tide_dpop_auth.html" LogicalName="Tide.Asgard.AspNetCore.DPoP.Views.tide_dpop_auth.html" />
   </ItemGroup>
 
   <ItemGroup>

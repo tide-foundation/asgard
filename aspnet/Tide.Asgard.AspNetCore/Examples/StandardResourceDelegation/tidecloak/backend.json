@@ -1,0 +1,18 @@
+{
+  "clientId": "backend",
+  "name": "Standard resource delegation backend",
+  "description": "Confidential client for the Asgard .NET backend. Authenticates with its Tide-issued certificate (tide-mtls) and exchanges callers' tokens.",
+  "enabled": true,
+  "protocol": "openid-connect",
+  "publicClient": false,
+  "bearerOnly": false,
+  "clientAuthenticatorType": "tide-mtls",
+  "standardFlowEnabled": false,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": false,
+  "fullScopeAllowed": true,
+  "attributes": {
+    "standard.token.exchange.enabled": "true"
+  }
+}
