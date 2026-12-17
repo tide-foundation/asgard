@@ -3,9 +3,8 @@ using System.Collections.Generic;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Tide.Asgard.Core.PolicyHelpers;
 
-namespace Tide.Asgard.AspNetCore.Authentication;
+namespace Tide.Asgard.Core.PolicyHelpers;
 
 /// <summary>
 /// Requires AddOptionalProviderAuthentication to be called by IPolicyCache that uses this provider
@@ -42,7 +41,7 @@ public class TidecloakPolicyProvider(IHttpClientFactory factory) : IPolicyProvid
 
 		using var stream = await response.Content.ReadAsStreamAsync();
 		var policies = await JsonSerializer
-			.DeserializeAsync<List<TidePolicyRepresentation>>(stream) ?? [];
+			.DeserializeAsync(stream, AsgardJsonContext.Default.ListTidePolicyRepresentation) ?? [];
 
 		var result = new Dictionary<string, ReadOnlyMemory<byte>>(policies.Count);
 		foreach (var policy in policies)
@@ -82,7 +81,7 @@ public class TidecloakPolicyProvider(IHttpClientFactory factory) : IPolicyProvid
 
 		using var stream = await response.Content.ReadAsStreamAsync();
 		var policy = await JsonSerializer
-			.DeserializeAsync<TidePolicyRepresentation>(stream);
+			.DeserializeAsync(stream, AsgardJsonContext.Default.TidePolicyRepresentation);
 
 		// "policy" field is Base64 of the serialized Policy bytes
 		if (string.IsNullOrEmpty(policy?.Data))
@@ -127,7 +126,7 @@ public class TidecloakPolicyProvider(IHttpClientFactory factory) : IPolicyProvid
 
 		using var stream = await response.Content.ReadAsStreamAsync();
 		var result = await JsonSerializer
-			.DeserializeAsync<AddPolicyResponse>(stream);
+			.DeserializeAsync(stream, AsgardJsonContext.Default.AddPolicyResponse);
 
 		// IGA on  -> body has "changeRequestId" (pending approval)
 		// IGA off -> body has only "id" (written directly); no CR, so null

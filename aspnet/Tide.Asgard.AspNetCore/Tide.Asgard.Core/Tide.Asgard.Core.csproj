@@ -4,13 +4,15 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Core can be published as native AOT: the build warns about anything that would break there -->
+    <IsAotCompatible>true</IsAotCompatible>
 
     <PackageId>Tide.Asgard.Core</PackageId>
     <Version>0.1.1</Version>
     <Authors>Tide Foundation Limited</Authors>
     <Company>Tide Foundation Limited</Company>
-    <Description>Cryptography primitives (Ed25519 / EdDSA) for the Tide Asgard authentication SDK. Derived from ScottBrady.IdentityModel (Apache-2.0).</Description>
-    <PackageTags>tide;asgard;tidecloak;ed25519;eddsa;cryptography</PackageTags>
+    <Description>Host-independent core of the Tide Asgard SDK: token exchange, locking and unlocking, policies, mTLS between resources and to Tidecloak, resource identity enrollment and Ed25519 / EdDSA keys. Derived from ScottBrady.IdentityModel and the Auth0 ASP.NET Core Authentication API (Apache-2.0).</Description>
+    <PackageTags>tide;asgard;tidecloak;ed25519;eddsa;cryptography;mtls</PackageTags>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/tide-foundation/asgard</PackageProjectUrl>
@@ -22,6 +24,9 @@
 
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.15.0" />
   </ItemGroup>
 
@@ -39,6 +44,7 @@
   <ItemGroup>
     <!-- the SDK uses Core's internals; applications only see what they need -->
     <InternalsVisibleTo Include="Tide.Asgard.AspNetCore.Authentication" />
+    <InternalsVisibleTo Include="Tide.Asgard.Tests" />
   </ItemGroup>
 
 </Project>

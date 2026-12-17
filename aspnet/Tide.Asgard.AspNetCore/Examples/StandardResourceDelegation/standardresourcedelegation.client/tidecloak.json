@@ -8,27 +8,27 @@
   "jwk": {
     "keys": [
       {
-        "kid": "qGk7j1jpfZYoadeln65CcaC4ywQMl2HdeAFjKxaJKBk",
+        "kid": "_8IocztC7O6gsh_5SZNJDr0gdbdnz6Mw2BRhRuF_mq0",
         "kty": "OKP",
         "alg": "EdDSA",
         "use": "sig",
         "crv": "Ed25519",
-        "x": "4XvMsZa6INp0VA-ZUwY7QYB8pc7KijsjctSbHvr7Cl4"
+        "x": "CBQU3_1fDLehdmumYUuZ_YAgInBaW49NYB7OY89f_pE"
       }
     ]
   },
   "backgroundUrl": "http://localhost:8080/realms/a/tide-idp-resources/images/BACKGROUND_IMAGE",
   "logoUrl": "http://localhost:8080/realms/a/tide-idp-resources/images/LOGO",
-  "homeOrkUrl": "http://localhost:1001",
-  "vendorId": "13a11997-0024-4dd8-a8d7-15aa9ea56844",
-  "client-origin-auth-http://localhost:3000": "V8wkyTVV9pfalxS7s3kfQsA+b3b+QhI5oo31u4wfkmPDTO3KMaETn8ntZ+SXYtRtYFayok03zLh3uMd3tmyDCQ==",
-  "client-origin-auth-http://localhost:8080": "nnqLyQ06gXMJ29CYMUBNeLopJL1f8rV9wxrLp5WuSnYftr5LHRl4BD9NuMU30Pe4BwFGad1f/Y+zs5ltzoOkAw==",
-  "gVVK": "E17BCCB196BA20DA74540F9953063B41807CA5CECA8A3B2372D49B1EFAFB0A5E",
-  "vvkId": "13a11997-0024-4dd8-a8d7-15aa9ea56844",
-  "orkUrl": "http://hostgateway:1001",
-  "payerPublic": "200000ff2ea65bfc04ca1c8882f3be8efdbdaf7255e268a0190646536d670f7ef6ca6e",
-  "obfGVVK": "E17BCCB196BA20DA74540F9953063B41807CA5CECA8A3B2372D49B1EFAFB0A5E",
-  "gVRKCertificate": "05EhfD+oEjMWE1XlnPToUzpVeH2V40530muDi/TS6Nv2zHmea8HyuC7EVMUDEUGrGoMspRhjQNBL+0jn/OY8Ag==",
-  "thresholdT": 3,
-  "thresholdN": 5
+  "homeOrkUrl": "https://ork1.tideprotocol.com",
+  "vendorId": "f8ed8d2e-971d-4e52-839d-96071720c0ea",
+  "client-origin-auth-http://localhost:8080": "j9IzRNEXHEMSaw3HGZgul3GSiTCUX6EhYiKWnyLlf6V8d3ejg39vSGq0hnHLTChpcCyxcKsdJo/+UW/D9AdxCA==",
+  "client-origin-auth-http://localhost:3000": "HOJzcuDRC2oWFBXM3XUpFX+hCDJGpNcgiUDJuCbtI4YPgWrp0ELjmWDp8qlK/abH4Wn78z7UvajbZtq/pxXUBg==",
+  "gVVK": "081414DFFD5F0CB7A1766BA6614B99FD802022705A5B8F4D601ECE63CF5FFE91",
+  "vvkId": "f8ed8d2e-971d-4e52-839d-96071720c0ea",
+  "orkUrl": "https://ork1.tideprotocol.com",
+  "payerPublic": "200000b967a7799ffd4476e1074777ebc83bec23a3843cb2e5ca43c83561802c8e646b",
+  "obfGVVK": "081414DFFD5F0CB7A1766BA6614B99FD802022705A5B8F4D601ECE63CF5FFE91",
+  "gVRKCertificate": "WTjeqzECEpmqtgAdY5M19Fpsj0pD6z9n0T38ZInhowFPkJDgdu2TY2pZ7EClS6U6bZfJRTxSenI1W8xF0JMdDg==",
+  "thresholdT": 14,
+  "thresholdN": 20
 }

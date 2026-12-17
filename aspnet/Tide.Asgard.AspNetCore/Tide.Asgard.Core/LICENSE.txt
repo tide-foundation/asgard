@@ -8,6 +8,10 @@ This package is dual-licensed:
     (https://github.com/scottbrady91/IdentityModel, Copyright Scott Brady)
     are licensed under the Apache License, Version 2.0.
 
+  * Portions derived from the Auth0 ASP.NET Core Authentication API
+    (https://github.com/auth0/aspnetcore-api, Copyright Okta, Inc.) are
+    licensed under the Apache License, Version 2.0.
+
   * Modifications and new additions by Tide Foundation Limited are
     available under BOTH the Apache License, Version 2.0 AND the
     Tide Community Open Code License. You may use the modifications
@@ -21,6 +25,7 @@ Apache License, Version 2.0
 ================================================================================
 
 Copyright Scott Brady
+Copyright 2025 Okta, Inc.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

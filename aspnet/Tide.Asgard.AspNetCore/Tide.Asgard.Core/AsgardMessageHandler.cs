@@ -1,12 +1,10 @@
-﻿using Microsoft.AspNetCore.Http;
-using System;
-using System.Collections.Generic;
-using System.Text;
-using Tide.Asgard.Core;
+﻿namespace Tide.Asgard.Core;
 
-namespace Tide.Asgard.AspNetCore.Authentication;
-
-internal class AsgardMessageHandler(IHttpContextAccessor httpContextAccessor) : DelegatingHandler
+/// <summary>
+/// Carries Asgard's own headers across a call to another resource: the Asgard-* ones the call being served arrived with
+/// go out with it, and an Asgard error the other resource answers with comes back as an <see cref="AsgardException"/>.
+/// </summary>
+internal class AsgardMessageHandler(ICallContextAccessor callContextAccessor) : DelegatingHandler
 {
 	protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
 	{
@@ -26,11 +24,11 @@ internal class AsgardMessageHandler(IHttpContextAccessor httpContextAccessor) : 
 
 	private void AddAsgardRequestHeaders(HttpRequestMessage request)
 	{
-		var context = httpContextAccessor.HttpContext;
-		if (context is null)
+		var call = callContextAccessor.Current;
+		if (call is null)
 			return;
 
-		foreach (var header in context.Request.Headers)
+		foreach (var header in call.Headers)
 		{
 			if (!header.Key.StartsWith("Asgard-", StringComparison.OrdinalIgnoreCase))
 				continue;
@@ -38,7 +36,7 @@ internal class AsgardMessageHandler(IHttpContextAccessor httpContextAccessor) : 
 			if (request.Headers.Contains(header.Key))
 				continue; // don't clobber a value the caller set explicitly
 
-			request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
+			request.Headers.TryAddWithoutValidation(header.Key, header.Value);
 		}
 	}
 

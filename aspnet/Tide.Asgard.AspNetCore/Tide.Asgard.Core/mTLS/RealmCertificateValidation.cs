@@ -7,7 +7,7 @@ using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
-namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
+namespace Tide.Asgard.Core.mTLS;
 
 /// <summary>
 /// Checks the certificates on either end of an mTLS connection against the realm's root CA. A rejected certificate is
@@ -56,7 +56,7 @@ internal static class RealmCertificateValidation
 	{
 		// the realm CA only certifies client ids of this shape, so one outside it is a mistake in the caller - and could
 		// otherwise smuggle extra attributes into the subject compared below
-		if (!Utils.IsCertifiableClientId(clientId))
+		if (!IsCertifiableClientId(clientId))
 			throw new ArgumentException($"'{clientId}' is not a client id the realm CA certifies", nameof(clientId));
 
 		bool Reject(string reason)
@@ -112,6 +112,13 @@ internal static class RealmCertificateValidation
 			logger.LogDebug("Rejected the client certificate {Thumbprint}: it is not a client certificate issued by the realm trust bundle ({ChainStatus})", clientCertificate.Thumbprint, DescribeStatus(trustBundleChain));
 		return false;
 	}
+
+	/// <summary>
+	/// True when <paramref name="clientId"/> has the shape the realm CA certifies a client id in: 1 to 60 of
+	/// <c>A-Z a-z 0-9 _ -</c>. The CA builds a resource certificate's subject from it, so nothing else ever appears there.
+	/// </summary>
+	internal static bool IsCertifiableClientId(string clientId)
+		=> clientId.Length is >= 1 and <= 60 && clientId.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
 
 	/// <summary>
 	/// The chain policy for the check the TLS stack runs itself before it hands the certificate to the callbacks here.

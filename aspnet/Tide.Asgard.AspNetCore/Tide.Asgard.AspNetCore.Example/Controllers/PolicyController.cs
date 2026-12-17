@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
 using Tide.Asgard.Core;
 using Tide.Asgard.Core.PolicyHelpers;
@@ -12,7 +11,7 @@ namespace Tide.Asgard.AspNetCore.Example.Controllers
 	[ApiController]
 	[RequireExchangeApproval(ApprovalRequirement.Basic)]
 	[Route("[controller]")]
-	public class PolicyController(IAspAsgardService asgardService, IPolicyProvider policyProvider) : Controller
+	public class PolicyController(IAsgardService asgardService, IPolicyProvider policyProvider) : Controller
 	{
 		private static readonly string PolicyId = Guid.NewGuid().ToString();
 

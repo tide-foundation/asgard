@@ -1,6 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 
-namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
+namespace Tide.Asgard.Core.mTLS;
 
 internal sealed class CertificateRegisterSingleton
 {

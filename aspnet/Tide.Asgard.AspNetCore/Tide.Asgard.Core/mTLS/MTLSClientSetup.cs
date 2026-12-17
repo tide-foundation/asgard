@@ -11,9 +11,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Ork.Clients.Providers;
 using System.Net.Security;
-using static Tide.Asgard.AspNetCore.Authentication.mTLS.RealmCertificateValidation;
+using static Tide.Asgard.Core.mTLS.RealmCertificateValidation;
 
-namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
+namespace Tide.Asgard.Core.mTLS;
 
 /// <summary>
 /// Registers this resource's mTLS identity and the http clients that use it.
@@ -21,34 +21,22 @@ namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
 internal static class MTLSClientSetup
 {
 	/// <summary>
-	/// Registers this resource's mTLS credentials: enrolls them now if Tidecloak has already approved the certificate,
-	/// and keeps trying in the background if it has not.
+	/// Registers this resource's mTLS credentials and the service that enrolls them. Nothing is enrolled here: the
+	/// <see cref="ResourceIdentityEnrollmentService"/> does that from when the host starts.
 	/// </summary>
-	internal static async Task AddResourceIdentity(IServiceCollection services, IConfigurationSection configurationSection, IResourceKeyProvider resourceKeyProvider, ResourceIdentityPaths identityPaths)
+	internal static void AddResourceIdentity(IServiceCollection services, IConfigurationSection configurationSection, ResourceIdentityPaths identityPaths, EnrollmentAtStartup enrollmentAtStartup)
 	{
-		// the register is the http client's only source of mTLS credentials. It is created here so the same instance
-		// can be filled in now if the identity is ready, or later by the background enrollment service if it is not.
-		var register = new CertificateRegisterSingleton();
-		services.AddSingleton(register);
+		// the register is the http clients' only source of mTLS credentials. It starts out empty, and the enrollment
+		// service fills it in once Tidecloak has approved this resource's certificate.
+		services.AddSingleton<CertificateRegisterSingleton>();
 
-		try
-		{
-			await ResourceIdentityEnrollment.TryRegisterResourceIdentity(configurationSection, resourceKeyProvider, register, identityPaths);
-		}
-		catch (Exception exception)
-		{
-			// Tidecloak being unreachable at startup is not fatal - the service retries
-			Console.WriteLine($"[mTLS] enrollment attempt failed at startup: {exception.Message}");
-		}
-
-		// keeps trying on the configured interval, so an approval that lands after startup does not need a restart
 		services.AddHostedService(serviceProvider => new ResourceIdentityEnrollmentService(
 			configurationSection,
 			serviceProvider.GetRequiredService<IResourceKeyProvider>(),
-			register,
+			serviceProvider.GetRequiredService<CertificateRegisterSingleton>(),
 			identityPaths,
-			serviceProvider.GetRequiredService<ILogger<ResourceIdentityEnrollmentService>>())
-			);
+			enrollmentAtStartup,
+			serviceProvider.GetRequiredService<ILogger<ResourceIdentityEnrollmentService>>()));
 	}
 
 	/// <summary>
@@ -108,8 +96,8 @@ internal static class MTLSClientSetup
 	}
 
 	/// <summary>
-	/// Registers the "Asgard:{clientId}" http clients, which call other resources over mutual TLS. Each is configured by
-	/// <see cref="MTLSAsgardClientOptions"/> the first time it is asked for.
+	/// Registers the http clients that call other resources over mutual TLS. Each is named for the resource it calls,
+	/// and configured by <see cref="MTLSAsgardClientOptions"/> the first time it is asked for.
 	/// </summary>
 	internal static void AddResourceClients(IServiceCollection services)
 	{

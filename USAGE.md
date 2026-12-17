@@ -121,15 +121,15 @@ Each item is described by an `ItemToLock`:
 - `Data` — the bytes to lock
 - `Tags` — labels **cryptographically tied to the resulting cipher**. The policy's contract uses them to decide whether this caller may lock data with these tags — e.g. data tagged `"secret recipe"` may only be locked by a caller who also holds the CEO role.
 
-Inject `IAspAsgardService` into your controller, build the context, pick a policy, and lock. Here an HR API locks an employee's sensitive fields before saving the record — the ciphers go in the database, the plain data never does:
+Inject `IAsgardService` into your controller, build the context, pick a policy, and lock. Here an HR API locks an employee's sensitive fields before saving the record — the ciphers go in the database, the plain data never does:
 
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ork.Models;
 using System.Text;
-using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 
 public record CreateEmployeeRequest(string Name, string DateOfBirth, string MedicalNotes);
 
@@ -137,7 +137,7 @@ public record CreateEmployeeRequest(string Name, string DateOfBirth, string Medi
 [RequireExchangeApproval(ApprovalRequirement.TideEnabled)] // locking needs the Tide-secured level
 [ApiController]
 [Route("api/employees")]
-public class EmployeesController(IAspAsgardService asgardService, AppDbContext db) : ControllerBase
+public class EmployeesController(IAsgardService asgardService, AppDbContext db) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Create(CreateEmployeeRequest request)
@@ -246,15 +246,15 @@ Build a policy with `PolicyBuilder`, passing your vendor id and contract id. Her
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 using Tide.Asgard.Core.PolicyHelpers;
 
 [Authorize] // lock this endpoint down to your policy admins
 [RequireExchangeApproval(ApprovalRequirement.Basic)]
 [ApiController]
 [Route("api/policies")]
-public class PoliciesController(IAspAsgardService asgardService, TidecloakPolicyProvider policyProvider) : ControllerBase
+public class PoliciesController(IAsgardService asgardService, TidecloakPolicyProvider policyProvider) : ControllerBase
 {
     [HttpPost("staff-data")]
     public async Task<IActionResult> CreateStaffDataPolicy()
@@ -299,14 +299,14 @@ The HTTP client named `"Tidecloak"` reaches your realm over mutual TLS, with you
 ```csharp
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 
 [Authorize]
 [RequireExchangeApproval] // the caller must have delegated to this backend
 [ApiController]
 [Route("users")]
-public class UsersController(IAspAsgardService asgard, IHttpClientFactory httpClientFactory) : ControllerBase
+public class UsersController(IAsgardService asgard, IHttpClientFactory httpClientFactory) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get()
@@ -368,4 +368,4 @@ Good to know:
 
 ### The exchanged token itself
 
-`ITokenExchangeService` does the exchanges above, and Asgard registers it. Inject it when you need the token itself: `ExchangeToken(requestingClientId, requestedAudience)` returns the new access token (`ApplicationAccessToken`) and when it expires (`ExpiresAt`). Called with no arguments, it exchanges for your own backend client. Remember the token is bound to your backend's certificate.
+`ITokenExchangeService` (in `Tide.Asgard.Core.TokenExchange`) does the exchanges above, and Asgard registers it. Inject it when you need the token itself: `ExchangeToken(requestingClientId, requestedAudience)` returns the new access token (`ApplicationAccessToken`) and when it expires (`ExpiresAt`). Called with no arguments, it exchanges for your own backend client. Remember the token is bound to your backend's certificate.

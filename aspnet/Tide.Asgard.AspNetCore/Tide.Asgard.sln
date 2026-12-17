@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ork.Clients", "..\..\..\pro
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ork.Models", "..\..\..\project\ork\Ork.Models\Ork.Models.csproj", "{4DB43B28-6C2B-DE17-DE50-0287CC5689DA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tide.Asgard.Tests", "..\..\tests\unit\Tide.Asgard.Tests\Tide.Asgard.Tests.csproj", "{1F56F7BB-9177-4338-9C93-56007F04ECB8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -39,6 +41,10 @@ Global
 		{4DB43B28-6C2B-DE17-DE50-0287CC5689DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4DB43B28-6C2B-DE17-DE50-0287CC5689DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{4DB43B28-6C2B-DE17-DE50-0287CC5689DA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1F56F7BB-9177-4338-9C93-56007F04ECB8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1F56F7BB-9177-4338-9C93-56007F04ECB8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1F56F7BB-9177-4338-9C93-56007F04ECB8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1F56F7BB-9177-4338-9C93-56007F04ECB8}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,0 +1,17 @@
+{
+  "clientId": "lock_backend",
+  "name": "Locking example - backend",
+  "description": "The confidential client the ASP.NET backend enrolls and exchanges tokens as",
+  "protocol": "openid-connect",
+  "enabled": true,
+  "publicClient": false,
+  "clientAuthenticatorType": "tide-mtls",
+  "standardFlowEnabled": false,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": false,
+  "fullScopeAllowed": true,
+  "attributes": {
+    "standard.token.exchange.enabled": "true"
+  }
+}

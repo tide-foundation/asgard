@@ -16,11 +16,12 @@ for each one before you use it, and never write comments that talk about "old" o
 
 | Path | What it is |
 |---|---|
-| `aspnet/Tide.Asgard.AspNetCore/Tide.Asgard.AspNetCore/` | The main SDK (`Tide.Asgard.AspNetCore.Authentication.csproj`): `AddAsgard`, delegation, token exchange, locking and unlocking, policies, mTLS, and DPoP validation and `UseTide_over_DPoP` in `DPoP/` |
-| `aspnet/Tide.Asgard.AspNetCore/Tide.Asgard.Core/` | Crypto helpers, `PolicyBuilder`, `AsgardException` |
+| `aspnet/Tide.Asgard.AspNetCore/Tide.Asgard.AspNetCore/` | The ASP.NET host (`Tide.Asgard.AspNetCore.Authentication.csproj`): `AddAsgard` and `RequireTokenBinding`, token validation, `[RequireExchangeApproval]`, `HttpCallContext`, accepting mTLS in Kestrel, and DPoP validation and `UseTide_over_DPoP` in `DPoP/` |
+| `aspnet/Tide.Asgard.AspNetCore/Tide.Asgard.Core/` | What works in any host, with no ASP.NET in it: `IAsgardService`, token exchange, locking and unlocking, the cache, the call context (`ICallContext`), the adapter config (`TidecloakAdapter`), enrollment and mTLS in `mTLS/`, `TidecloakPolicyProvider` and `PolicyBuilder`, crypto helpers, `AsgardException`. It publishes as native AOT (`IsAotCompatible`), so it uses no reflection: JSON types are listed in `AsgardJsonContext`, and the build warns (`IL2026`, `IL3050`, `IL2091`) about anything that would break |
 | `aspnet/Tide.Asgard.AspNetCore/Examples/` | Example apps - see [examples-and-docker.md](references/examples-and-docker.md) |
 | `aspnet/Tide.Asgard.AspNetCore/Tide.Asgard.AspNetCore.Example/` | End-to-end sample: lock and unlock from a plain Vite page - see [examples-and-docker.md](references/examples-and-docker.md) |
 | `tests/aspnet/` | Playwright tests with their own test server; they need the local Tide stack (see its README) |
+| `tests/unit/Tide.Asgard.Tests/` | xUnit tests for what needs no stack: `dotnet test tests/unit/Tide.Asgard.Tests`. TideCloak and other resources are stand-ins (see its README) |
 | `src/`, root `package.json` | A separate TypeScript package (`asgard-tide`) - not covered here |
 | `README.md`, `GETTING_STARTED.md`, `USAGE.md`, `EXTENSION.md` | Docs. README diagrams are mermaid, rendered by GitHub |
 

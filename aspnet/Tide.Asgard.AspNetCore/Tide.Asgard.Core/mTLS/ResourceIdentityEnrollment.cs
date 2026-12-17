@@ -5,6 +5,7 @@
 using Cryptide.Key;
 using Cryptide.Tools;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Ork.Clients.Providers;
 using System.Net;
 using System.Net.Http.Headers;
@@ -12,9 +13,9 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Tide.Asgard.Core.Crypto.Ed25519;
-using static Tide.Asgard.AspNetCore.Authentication.SetupHelpers.TidecloakAdapter;
+using static Tide.Asgard.Core.TidecloakAdapter;
 
-namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
+namespace Tide.Asgard.Core.mTLS;
 
 /// <summary>Where the enrolled resource identity lives on disk. The resource key is not here - that belongs to the <see cref="IResourceKeyProvider"/>.</summary>
 internal sealed record ResourceIdentityPaths(string CertificatePath, string RootCaPath, string CertificateRequestPath);
@@ -26,22 +27,46 @@ internal sealed record ResourceIdentity(X509Certificate2 Certificate, X509Certif
 internal static class ResourceIdentityEnrollment
 {
 	/// <summary>
+	/// Publishes the mTLS credentials of an identity enrolled on an earlier run to <paramref name="register"/>, and
+	/// returns true when there was one. It reads the same files an attempt starts with and makes no request to
+	/// Tidecloak, so it is quick enough to finish before a host starts.
+	/// </summary>
+	internal static bool TryLoadResourceIdentity(IConfigurationSection configurationSection, IResourceKeyProvider resourceKeyProvider, CertificateRegisterSingleton register, ResourceIdentityPaths paths)
+	{
+		var (identityKey, _) = GetOrCreateResourceKey(resourceKeyProvider);
+
+		var identity = LoadResourceIdentity(configurationSection, paths, identityKey);
+		if (identity == null) return false;
+
+		Publish(identity, identityKey, register);
+		return true;
+	}
+
+	/// <summary>
 	/// One enrollment attempt. Publishes the mTLS credentials to <paramref name="register"/> and returns true once
 	/// Tidecloak has an approved certificate for this resource key; false while the request is still pending.
 	/// </summary>
-	internal static async Task<bool> TryRegisterResourceIdentity(IConfigurationSection configurationSection, IResourceKeyProvider resourceKeyProvider, CertificateRegisterSingleton register, ResourceIdentityPaths paths)
+	internal static async Task<bool> TryRegisterResourceIdentity(IConfigurationSection configurationSection, IResourceKeyProvider resourceKeyProvider, CertificateRegisterSingleton register, ResourceIdentityPaths paths, ILogger logger)
 	{
 		var identity = await EnrollResourceIdentity(
 			configurationSection,
 			GetBaseRealmUrl(configurationSection),
 			paths,
-			resourceKeyProvider);
+			resourceKeyProvider,
+			logger);
 
 		if (identity == null) return false;
 
-		register.Register(CreateClientCertificate(identity.Certificate, resourceKeyProvider.GetResourceKey().IdentitySRK), identity.TrustBundle);
+		Publish(identity, resourceKeyProvider.GetResourceKey().IdentitySRK, register);
 		return true;
 	}
+
+	/// <summary>
+	/// Hands the identity to the register as credentials: the certificate paired with the resource key it is for, and
+	/// the realm root CA to check the other end against.
+	/// </summary>
+	private static void Publish(ResourceIdentity identity, TideKey identityKey, CertificateRegisterSingleton register)
+		=> register.Register(CreateClientCertificate(identity.Certificate, identityKey), identity.TrustBundle);
 
 	/// <summary>
 	/// Brings the resource identity to a usable state: mints the resource key if there isn't one, requests a
@@ -49,7 +74,7 @@ internal static class ResourceIdentityEnrollment
 	/// Tidecloak has approved it. Safe to call on every startup - each step is skipped once its output is on disk -
 	/// and safe to call repeatedly. Null means the request is still waiting on approval.
 	/// </summary>
-	private static async Task<ResourceIdentity?> EnrollResourceIdentity(IConfigurationSection configurationSection, string baseRealmUrl, ResourceIdentityPaths paths, IResourceKeyProvider resourceKeyProvider)
+	private static async Task<ResourceIdentity?> EnrollResourceIdentity(IConfigurationSection configurationSection, string baseRealmUrl, ResourceIdentityPaths paths, IResourceKeyProvider resourceKeyProvider, ILogger logger)
 	{
 		var (identityKey, tideKey) = GetOrCreateResourceKey(resourceKeyProvider);
 
@@ -100,10 +125,10 @@ internal static class ResourceIdentityEnrollment
 			};
 		}
 
-		var resourceIdentityResponse = JsonSerializer.Deserialize<ResourceIdentityResponse>(await statusResponse.Content.ReadAsStringAsync()) ?? throw new InvalidOperationException("Failed to deserialize resource identity response");
+		var resourceIdentityResponse = JsonSerializer.Deserialize(await statusResponse.Content.ReadAsStringAsync(), AsgardJsonContext.Default.ResourceIdentityResponse) ?? throw new InvalidOperationException("Failed to deserialize resource identity response");
 		if (resourceIdentityResponse.status != ACTIVE_RESOURCE_IDENTITY_STATUS)
 		{
-			if (justCreated) Console.WriteLine("Certificate request submitted to Tidecloak. Approve it in Tidecloak to finish enrollment.");
+			if (justCreated) logger.LogInformation("Certificate request submitted to Tidecloak. Approve it in Tidecloak to finish enrollment.");
 			return null;
 		}
 
@@ -146,7 +171,7 @@ internal static class ResourceIdentityEnrollment
 			throw new InvalidOperationException("Certificate public key does not match resource key public key");
 		}
 
-		var issuerKey = configurationSection.GetEd25519IssuerKey() as EdDsaSecurityKey ?? throw new InvalidOperationException("Configured Tidecloak issuer key is not an Ed25519 key");
+		var issuerKey = GetEd25519IssuerKey(configurationSection) as EdDsaSecurityKey ?? throw new InvalidOperationException("Configured Tidecloak issuer key is not an Ed25519 key");
 		if (!trustBundle.PublicKey.ExportSubjectPublicKeyInfo().SequenceEqual(issuerKey.EdDsa.ExportSubjectPublicKeyInfo()))
 		{
 			throw new InvalidOperationException("Trust bundle public key does not match realm public key");
@@ -216,7 +241,7 @@ internal static class ResourceIdentityEnrollment
 
 	private const string ACTIVE_RESOURCE_IDENTITY_STATUS = "ACTIVE";
 
-	private sealed class ResourceIdentityResponse
+	internal sealed class ResourceIdentityResponse
 	{
 		public string status { get; set; } = string.Empty;
 		public string? certificate { get; set; }

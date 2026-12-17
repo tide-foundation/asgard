@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.SetupHelpers;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,7 +28,7 @@ app.Run();
 [RequireExchangeApproval] // and the caller must have delegated to this backend - answers 401 until their browser has
 [ApiController]
 [Route("users")]
-public class UsersController(IAspAsgardService asgard, IHttpClientFactory httpClientFactory) : ControllerBase
+public class UsersController(IAsgardService asgard, IHttpClientFactory httpClientFactory) : ControllerBase
 {
 	[HttpGet]
 	public async Task<IActionResult> Get()

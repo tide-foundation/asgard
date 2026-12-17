@@ -2,9 +2,8 @@ using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Security.Authentication;
 using System.Text.Json;
-using Tide.Asgard.Core;
 
-namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
+namespace Tide.Asgard.Core.mTLS;
 
 internal sealed class ResourceIdentityRequiredHandler(CertificateRegisterSingleton register, ILogger<ResourceIdentityRequiredHandler> logger) : DelegatingHandler
 {

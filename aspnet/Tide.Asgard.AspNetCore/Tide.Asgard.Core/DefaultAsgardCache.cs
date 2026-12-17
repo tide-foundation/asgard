@@ -1,40 +1,24 @@
-﻿using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Text;
-using Tide.Asgard.Core;
+﻿using System.Collections.Concurrent;
 using Tide.Asgard.Core.PolicyHelpers;
 
-namespace Tide.Asgard.AspNetCore.Authentication;
+namespace Tide.Asgard.Core;
 
-internal class AspDefaultAsgardCache : BaseAsgardCache
+internal class DefaultAsgardCache : BaseAsgardCache
 {
 	private static readonly ConcurrentDictionary<string, (ReadOnlyMemory<byte> policy, DateTime ttl)> _policies = new();
 	private static readonly ConcurrentDictionary<string, (string token, DateTime ttl)> _applicationTokens = new();
 	private static readonly ConcurrentDictionary<string, (string token, DateTime ttl)> _applicationTideDokens = new();
-	private readonly IHttpContextAccessor _httpContextAccessor;
+	private readonly ICallContextAccessor _callContextAccessor;
 
-
-	public AspDefaultAsgardCache(IHttpContextAccessor httpContextAccessor, ILogger<AspDefaultAsgardCache> logger, IPolicyProvider provider) : base(provider)
+	public DefaultAsgardCache(ICallContextAccessor callContextAccessor, IPolicyProvider provider) : base(provider)
 	{
-		_httpContextAccessor = httpContextAccessor;
-		var authHeader = _httpContextAccessor.HttpContext?.Request.Headers.Authorization.ToString();
-		if (!string.IsNullOrWhiteSpace(authHeader))
-		{
-			if (!authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-			{
-				logger.LogWarning(
-					"Authorization header is present but is not a Bearer token (scheme: {Scheme}). Skipping policy provider authentication.",
-					authHeader.Split(' ', 2)[0]);
-				return;
-			}
+		_callContextAccessor = callContextAccessor;
 
-			var userAccessToken = authHeader["Bearer ".Length..].Trim();
-
-			PolicyProvider.SetAuthentication(userAccessToken); // here is where we authenticate the TidecloakPolicyProvider with the user's access token, so that it can fetch policies on behalf of the user
-		}
+		// here is where the policy provider is authenticated with the caller's own access token, so that it fetches
+		// policies on behalf of the caller. Only an mTLS-bound token is handed over: a DPoP-bound one leaves the
+		// provider to be authenticated with the token it is exchanged for
+		if (callContextAccessor.Current is { User.Identity.IsAuthenticated: true, AccessToken: { Binding: TokenBinding.mTLS } accessToken })
+			PolicyProvider.SetAuthentication(accessToken.Value);
 	}
 
 	private void AddPolicy(string id, ReadOnlyMemory<byte> policy)
@@ -142,10 +126,9 @@ internal class AspDefaultAsgardCache : BaseAsgardCache
 	private async Task EnsurePolicyProviderAuthenticated()
 	{
 		if(PolicyProvider.isAuthenticated) return;
-		string authenticatedUserId;
-		if (_httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated == false) return;
-		authenticatedUserId = _httpContextAccessor.HttpContext?.User?.GetTokenCacheId() ?? throw new InvalidOperationException("Could not find authenticated user id in http context");
-		string applicationToken = await GetApplicationToken(authenticatedUserId) ?? throw new InvalidOperationException("Could not find application token in cache");
+		var user = _callContextAccessor.GetRequiredCallContext().User;
+		if (user.Identity?.IsAuthenticated == false) return;
+		string applicationToken = await GetApplicationToken(user.GetTokenCacheId()) ?? throw new InvalidOperationException("Could not find application token in cache");
 		PolicyProvider.SetAuthentication(applicationToken);
 	}
 }

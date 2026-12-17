@@ -5,6 +5,7 @@ using Ork.Models;
 using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.SetupHelpers;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 using Tide.Asgard.Core.PolicyHelpers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,7 +44,7 @@ public record LockingPolicy(string Id, ReadOnlyMemory<byte> Data)
 
 [Authorize] // the caller's TideCloak token and DPoP proof must be valid
 [ApiController]
-public class LockingController(IAspAsgardService asgard, TidecloakPolicyProvider policies, LockingPolicy policy) : ControllerBase
+public class LockingController(IAsgardService asgard, TidecloakPolicyProvider policies, LockingPolicy policy) : ControllerBase
 {
 	[RequireExchangeApproval(ApprovalRequirement.TideEnabled)] // the caller must have delegated to this backend, signed by their Tide session key too - answers 401 until their browser has
 	[HttpPost("lock")]

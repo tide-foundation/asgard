@@ -1,19 +1,13 @@
-﻿using Microsoft.AspNetCore.Http;
-using Ork.Clients;
+﻿using Ork.Clients;
 using Ork.Models;
-using System;
-using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
-using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
-using Tide.Asgard.Core;
+using Tide.Asgard.Core.TokenExchange;
 
-namespace Tide.Asgard.AspNetCore.Authentication.Locking;
+namespace Tide.Asgard.Core.Locking;
 
-internal class AspLockContext(
+internal class LockContext(
 	IAsgardCache asgardCache,
 	TideClientManagerProvider tideClientManagerProvider,
-	IHttpContextAccessor httpContextAccessor,
+	ICallContextAccessor callContextAccessor,
 	ITokenExchangeService tokenExchangeService,
 	AsgardSettings asgardSettings
 	) : ILockContext
@@ -67,9 +61,7 @@ internal class AspLockContext(
 	}
 	private async Task<(string, string)> GetApplicationTokenAndDoken()
 	{
-		var context = httpContextAccessor.HttpContext ?? throw new InvalidOperationException("HttpContext is null");
-
-		var id = context.User.GetTokenCacheId(Client);
+		var id = callContextAccessor.GetRequiredCallContext().User.GetTokenCacheId(Client);
 		var existingDoken = await asgardCache.GetApplicationTideDoken(id);
 		if (existingDoken == null)
 		{

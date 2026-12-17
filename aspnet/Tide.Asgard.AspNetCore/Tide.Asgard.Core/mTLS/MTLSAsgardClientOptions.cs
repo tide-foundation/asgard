@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
@@ -6,7 +5,7 @@ using Microsoft.Extensions.Options;
 using Ork.Clients.Providers;
 using System.Net.Security;
 
-namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
+namespace Tide.Asgard.Core.mTLS;
 
 /// <summary>
 /// Configures the http client for each resource this one calls over mutual TLS, named "Asgard:{clientId}". Each resource
@@ -26,12 +25,12 @@ internal sealed class MTLSAsgardClientOptions : IConfigureNamedOptions<HttpClien
 		options.HttpMessageHandlerBuilderActions.Add(builder =>
 		{
 			var register = builder.Services.GetRequiredService<CertificateRegisterSingleton>();
-			var httpContextAccessor = builder.Services.GetRequiredService<IHttpContextAccessor>();
+			var callContextAccessor = builder.Services.GetRequiredService<ICallContextAccessor>();
 			var validationLogger = builder.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RealmCertificateValidation));
 
 			// outermost first: Asgard-* headers out and Asgard errors back, then nothing leaves without mTLS
 			builder.AdditionalHandlers.Add(builder.Services.GetRequiredService<AsgardMessageHandler>());
-			builder.AdditionalHandlers.Add(new ClientMTLSAndExchangeHandler(clientId, httpContextAccessor, builder.Services.GetRequiredService<IResourceKeyProvider>(), register, builder.Services.GetRequiredService<ILogger<ClientMTLSAndExchangeHandler>>()));
+			builder.AdditionalHandlers.Add(new ClientMTLSAndExchangeHandler(clientId, callContextAccessor, builder.Services.GetRequiredService<IResourceKeyProvider>(), register, builder.Services.GetRequiredService<ILogger<ClientMTLSAndExchangeHandler>>()));
 
 			builder.PrimaryHandler = new SocketsHttpHandler
 			{

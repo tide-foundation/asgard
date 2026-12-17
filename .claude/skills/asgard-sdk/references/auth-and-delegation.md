@@ -19,7 +19,8 @@ app.UseAuthorization();
 app.MapControllers();
 ```
 
-- Usings: `Tide.Asgard.AspNetCore.Authentication` and `Tide.Asgard.AspNetCore.Authentication.SetupHelpers`.
+- Usings: `Tide.Asgard.AspNetCore.Authentication` and `Tide.Asgard.AspNetCore.Authentication.SetupHelpers`. A
+  controller that injects `IAsgardService` needs `Tide.Asgard.Core`.
 - The adapter config (downloaded from TideCloak) goes in the `Keycloak` section, or in the `TIDECLOAK_JSON` env var.
 - `AddAsgard` sets up Keycloak JWT validation with the realm's Ed25519 key from the adapter config. Its optional action
   configures `JwtBearerOptions`.
@@ -29,7 +30,10 @@ app.MapControllers();
   the adapter's `resource`), `RequireResourceRolesForClient(client, [roles])`, and role mapping through
   `EnableRolesMapping` (`Realm`, `ResourceAccess`, `All`) in the `Keycloak` section.
 - `RequireTokenBinding` is what registers Asgard's services and starts enrollment, so `AddAsgard()` alone gives you no
-  `IAspAsgardService`. Enrollment is automatic.
+  `IAsgardService`. Enrollment is automatic.
+- The registration itself is `AddAsgardCore<TCallContextAccessor>(configuration, enrollmentAtStartup)` in Core's
+  `AsgardCoreSetup.cs`: one call registers everything that is the same in any host. ASP.NET's `AddTideExtensions` makes
+  it with `HttpCallContextAccessor`, and adds only the http context accessor and the exception handler.
 - Bindings: `Binding.DPoP` (browsers), `Binding.mTLS` (other Asgard backends), or both. A token bound neither way is
   refused - there is no way to accept plain bearer tokens.
 - `UseTide_over_DPoP`'s second argument must equal `resource` in the browser's `tidecloak.json`, or Tide-secured
@@ -52,7 +56,7 @@ app.MapControllers();
 
 - `asgard.ExchangeContextTokenForApplicationToken(exchangeTargetClient?)` exchanges the user's token (or returns it from
   the cache).
-  The cache is keyed per token **and** target (`Utils.GetTokenCacheId`), so tokens for different clients don't collide.
+  The cache is keyed per token **and** target (`GetTokenCacheId` in Core's `ClaimsPrincipalExtensions`), so tokens for different clients don't collide.
 - The exchanged token is **mTLS-bound** to this backend's certificate (`cnf.x5t#S256`), and comes with a doken only for
   `TideEnabled` approvals.
 - `asgard.GetHttpClient(clientId)` exchanges for that client and attaches the token itself (see [mtls.md](mtls.md)),
@@ -102,6 +106,20 @@ var text = Encoding.UTF8.GetString(unlocked.GetUnlockedItemById("notes").PlainTe
   `GetUnlockedItemById`.
 - `Cipher` and `PlainText` are `ReadOnlyMemory<byte>`. Decode with `Encoding.UTF8.GetString(x.Span)` - string
   concatenation prints the type name (`System.ReadOnlyMemory<Byte>[10]`), not the data.
+
+## The call context
+
+Core never touches `HttpContext`. Everything it does for a caller - exchange, the cache, locking, the http handlers -
+reads the call from `ICallContext`, which it gets from the singleton `ICallContextAccessor`:
+
+- `User` and `AccessToken` (the raw token and its `TokenBinding`, `DPoP` or `mTLS`), `DelegationProof` and
+  `TideDelegationSignature` (the caller's approval, already validated), `Headers`, and `Services` (the call's scope).
+- Under ASP.NET it is `HttpCallContext`, a view over the request: the token comes from the `Authorization` header, whose
+  scheme gives the binding, and the approval from `HttpContext.Items`, where `[RequireExchangeApproval]`'s filters leave
+  it under `HttpCallContext`'s two item keys.
+- The services stay scoped, one scope per call. An http client's handlers outlive that scope, so
+  `ClientMTLSAndExchangeHandler` gets the call's `IAsgardService` from `ICallContext.Services`.
+- Outside a call `Current` is null, and `GetRequiredCallContext()` throws.
 
 ## Errors
 

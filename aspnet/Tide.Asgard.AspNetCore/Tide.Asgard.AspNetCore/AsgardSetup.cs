@@ -6,7 +6,7 @@ using Keycloak.AuthServices.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Tide.Asgard.AspNetCore.Authentication.SetupHelpers;
-using static Tide.Asgard.AspNetCore.Authentication.SetupHelpers.TidecloakAdapter;
+using static Tide.Asgard.Core.TidecloakAdapter;
 
 namespace Tide.Asgard.AspNetCore.Authentication;
 
@@ -22,7 +22,7 @@ public static class AsgardSetup
 		var keycloakBuilder = builder.Services
 			.AddKeycloakWebApiAuthentication(config, options =>
 			{
-				options.TokenValidationParameters.IssuerSigningKey = Utils.GetEd25519IssuerKey(configurationSection);
+				options.TokenValidationParameters.IssuerSigningKey = GetEd25519IssuerKey(configurationSection);
 				tokenValidationOptions?.Invoke(options);
 			});
 		return new AsgardWebApiConfigurationBuilder(builder, keycloakBuilder);

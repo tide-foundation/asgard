@@ -44,6 +44,8 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
     <PackageReference Include="LazyCache.AspNetCore" Version="2.4.0" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
   </ItemGroup>
 
   <Target Name="PackReferencedProjects" DependsOnTargets="ResolveReferences">
@@ -51,6 +53,11 @@
       <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference')->WithMetadataValue('Extension', '.dll'))" />
     </ItemGroup>
   </Target>
+
+  <ItemGroup>
+    <!-- the unit tests reach the call context ASP.NET supplies, which applications never see -->
+    <InternalsVisibleTo Include="Tide.Asgard.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- UseTide_over_DPoP serves the page from the Tide.Asgard.AspNetCore.DPoP.Views namespace -->

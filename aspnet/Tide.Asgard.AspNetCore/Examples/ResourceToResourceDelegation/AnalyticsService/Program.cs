@@ -7,6 +7,7 @@ using Ork.Models;
 using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.SetupHelpers;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,7 +38,7 @@ app.Run();
 [ApiController]
 [Route("analytics")]
 [RequireExchangeApproval(ApprovalRequirement.TideEnabled)] // unlocking needs a Tide-secured delegation, which the calling web application passes on
-public class AnalyticsController(IAspAsgardService asgard, NpgsqlDataSource dataSource) : ControllerBase
+public class AnalyticsController(IAsgardService asgard, NpgsqlDataSource dataSource) : ControllerBase
 {
 	// the policy the web application locks patient records under (WebApp.Server/Program.cs) - it allows unlocking too
 	private const string PolicyId = "patient-records-policy";

@@ -108,7 +108,7 @@ internal class TideApprovalFilter(IResourceKeyProvider deviceKeyProvider, IAsgar
 
 		// Need to ensure ValidatedResourceDelegationProof is present in HttpContext.Items, which is set by the base ResourceExchangeApprovalFilter
 		// The approval might short circuit if the cache already has a token, but for the tide delegation we also need a fresh proof for the request
-		if(!context.HttpContext.Items.TryGetValue("ValidatedResourceDelegationProof", out var enclaveDelegationProof))
+		if(!context.HttpContext.Items.TryGetValue(HttpCallContext.DELEGATION_PROOF_ITEM, out var enclaveDelegationProof))
 		{
 			Helpers.RequestResourceDelegation(context, context.HttpContext.User.GetId(), _deviceKeyProvider);
 			context.HttpContext.Response.Headers["Require-Tide-Delegation"] = "true";
@@ -169,7 +169,7 @@ internal class TideApprovalFilter(IResourceKeyProvider deviceKeyProvider, IAsgar
 			return;
 		}
 
-		context.HttpContext.Items["ValidatedTideDelegationSignature"] = enclaveDelegationSignature.ToString();
+		context.HttpContext.Items[HttpCallContext.TIDE_DELEGATION_SIGNATURE_ITEM] = enclaveDelegationSignature.ToString();
 	}
 	public static void SetTideChallenge(AuthorizationFilterContext context, string? error = null, string? description = null)
 	{
@@ -446,7 +446,7 @@ internal class ResourceExchangeApprovalFilter : IAsyncAuthorizationFilter
 			return;
 		}
 
-		context.HttpContext.Items["ValidatedResourceDelegationProof"] = dpopResourceDelegation.ToString();
+		context.HttpContext.Items[HttpCallContext.DELEGATION_PROOF_ITEM] = dpopResourceDelegation.ToString();
 	}
 	public static void SetChallenge(AuthorizationFilterContext context, string? error = null, string? description = null)
 	{

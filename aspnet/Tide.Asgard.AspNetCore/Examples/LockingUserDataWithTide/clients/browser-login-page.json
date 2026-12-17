@@ -1,0 +1,33 @@
+{
+  "clientId": "browser-login-page",
+  "name": "Locking example - login page",
+  "description": "The public client the React page logs in with",
+  "protocol": "openid-connect",
+  "enabled": true,
+  "publicClient": true,
+  "standardFlowEnabled": true,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": false,
+  "fullScopeAllowed": true,
+  "rootUrl": "http://localhost:3000",
+  "baseUrl": "/",
+  "redirectUris": ["http://localhost:3000/*"],
+  "webOrigins": ["http://localhost:3000"],
+  "attributes": {
+    "post.logout.redirect.uris": "http://localhost:3000/*"
+  },
+  "protocolMappers": [
+    {
+      "name": "lock_backend-audience",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {
+        "included.client.audience": "lock_backend",
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "introspection.token.claim": "true"
+      }
+    }
+  ]
+}

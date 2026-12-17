@@ -7,13 +7,23 @@
 2. It sends a certificate request to TideCloak with the adapter's one-time `enrollment_token`, **then** writes
    `resource.csr`. If that write fails (e.g. the folder isn't writable) the token is already used up - fix the path and
    download a fresh adapter config.
-3. It asks every 60 seconds whether an admin has approved it (`enrollment_poll_interval_seconds`, read from the
+3. It asks whether an admin has approved it every 60 seconds (`enrollment_poll_interval_seconds`, read from the
    `Keycloak` section). Until then, anything that needs TideCloak answers `503 ResourceIdentityNotRegistered`.
 4. Once approved it saves `resource.crt` and `root.crt`, checks the root's key is the realm's Tide key, and starts using
    them - no restart needed.
 
-The code: `mTLS/ResourceIdentityEnrollment.cs` (one attempt), `mTLS/ResourceIdentityEnrollmentService.cs` (the
-background retries) and `mTLS/MTLSClientSetup.cs` (registration). It all starts from `RequireTokenBinding`.
+At every start, an identity that is already on disk is loaded before the host starts - that takes no request. When
+there is none, the host chooses whether to wait for TideCloak (`EnrollmentAtStartup`, an argument of `AddAsgardCore`):
+
+- `Awaited` - the host does not start until one attempt has been made. ASP.NET uses it, so an approval that landed
+  while the backend was down is collected before its first request.
+- `InBackground` - the host starts at once and makes its first attempt straight away in the background. For a host
+  that has to answer whatever launched it.
+
+The code is in `Tide.Asgard.Core/mTLS/`: `ResourceIdentityEnrollment.cs` (`TryLoadResourceIdentity` reads the disk,
+`TryRegisterResourceIdentity` is one whole attempt), `ResourceIdentityEnrollmentService.cs` (the hosted service that
+runs them) and `MTLSClientSetup.cs` (registration, which makes no request itself). It all starts from
+`RequireTokenBinding`.
 
 Where the files go - all in the **`Asgard`** config section (the `Keycloak` section is only the downloaded adapter):
 `identity_key_path`, `tide_key_path`, `certificate_request_path`, `certificate_path`, `root_ca_path`. Defaults are
@@ -47,7 +57,7 @@ Linux (OpenSSL) but likely not on Windows.
 
 ## Checking certificates
 
-All three live in `mTLS/RealmCertificateValidation.cs`:
+All three live in `Tide.Asgard.Core/mTLS/RealmCertificateValidation.cs`:
 
 - `ValidateTidecloakCertificate(certificate, errors, credentials, realm, logger)` - TideCloak's server certificate: chain
   to the realm root, server-auth usage, subject exactly `CN=realm_{realm}`, **and** hostname match. The subject is what
@@ -55,7 +65,7 @@ All three live in `mTLS/RealmCertificateValidation.cs`:
 - `ValidateResourceServerCertificate(certificate, credentials, clientId, logger)` - another resource's server
   certificate: chain to the realm root, server-auth usage, and subject exactly `CN=client_{clientId}`. It ignores the
   hostname mismatch every resource certificate produces. A client id must match `[A-Za-z0-9_-]{1,60}`
-  (`Utils.IsCertifiableClientId`).
+  (`RealmCertificateValidation.IsCertifiableClientId`).
 - `ValidateResourceClientCertificate` - a calling resource's client certificate: chain to the realm root, client-auth
   usage. Which resource it is gets decided by the certificate-bound token, not here.
 
@@ -77,8 +87,9 @@ public async Task<IActionResult> Summary()
 }
 ```
 
-- Each id gets its own named client, `"Asgardv1:{id}"`, configured on first use by `MTLSAsgardClientOptions`. It has to
-  be per resource because connections are pooled and reused without re-checking the certificate.
+- Each id gets its own named client, `"Asgardv1:{id}"`, configured on first use by `MTLSAsgardClientOptions` (it and
+  the two handlers below are in `Tide.Asgard.Core`). It has to be per resource because connections are pooled and
+  reused without re-checking the certificate.
 - `ClientMTLSAndExchangeHandler`, on every request:
   - refuses `http://` URLs (they would silently skip mTLS) and throws `ResourceIdentityNotRegistered` before
     enrollment is approved;

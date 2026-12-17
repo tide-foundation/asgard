@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using static Tide.Asgard.AspNetCore.Authentication.SetupHelpers.TidecloakAdapter;
+using static Tide.Asgard.Core.TidecloakAdapter;
 
 namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
 

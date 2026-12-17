@@ -93,7 +93,7 @@ app.Run();
 
 Under the hood, `AddAsgard` calls `AddKeycloakWebApiAuthentication` from [Keycloak.AuthServices](https://github.com/nikiforovall/keycloak-authorization-services-dotnet) with your adapter config. The caller arrives as `User` just as in any Keycloak-protected API, and Keycloak.AuthServices' role-based authorization works on it too — see [Use the caller's identity and roles](USAGE.md#use-the-callers-identity-and-roles).
 
-`RequireTokenBinding` sets which tokens your API accepts, and registers everything the [usage guide](USAGE.md) builds on: `IAspAsgardService` for locking and unlocking, a policy provider backed by TideCloak, the token exchange service, and an exception handler that translates Asgard errors into `Asgard-*` response headers (which is why `app.UseExceptionHandler()` is required). Always call it.
+`RequireTokenBinding` sets which tokens your API accepts, and registers everything the [usage guide](USAGE.md) builds on: `IAsgardService` for locking and unlocking, a policy provider backed by TideCloak, the token exchange service, and an exception handler that translates Asgard errors into `Asgard-*` response headers (which is why `app.UseExceptionHandler()` is required). Always call it.
 
 ### Token binding
 

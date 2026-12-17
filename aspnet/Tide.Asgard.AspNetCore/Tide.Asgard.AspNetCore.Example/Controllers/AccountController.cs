@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Ork.Clients;
 using Ork.Models;
 using System.Text;
-using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 
 namespace Tide.Asgard.AspNetCore.Example.Controllers
 {
@@ -12,7 +12,7 @@ namespace Tide.Asgard.AspNetCore.Example.Controllers
 	[ApiController]
 	[RequireExchangeApproval(ApprovalRequirement.TideEnabled)]
 	[Route("[controller]")]
-	public class AccountController(IAspAsgardService asgardService) : ControllerBase
+	public class AccountController(IAsgardService asgardService) : ControllerBase
 	{
 		private static (ReadOnlyMemory<byte> dob, ReadOnlyMemory<byte> name)? EncryptedData;
 		[HttpGet("Encrypt")]

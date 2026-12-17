@@ -8,6 +8,7 @@ using Ork.Models;
 using Tide.Asgard.AspNetCore.Authentication;
 using Tide.Asgard.AspNetCore.Authentication.SetupHelpers;
 using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
+using Tide.Asgard.Core;
 using Tide.Asgard.Core.PolicyHelpers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -50,7 +51,7 @@ public record EncryptedPatient(byte[] EncPatientInfo, byte[] EncAge, byte[] EncM
 [Authorize]
 [ApiController]
 [Route("server")]
-public class ServerController(IAspAsgardService asgard, TidecloakPolicyProvider policies, LockingPolicy policy, Database database) : ControllerBase
+public class ServerController(IAsgardService asgard, TidecloakPolicyProvider policies, LockingPolicy policy, Database database) : ControllerBase
 {
 	public record Patient(string Name, int Age, string Address, string MedicalDetails);
 	public record PatientInfo(string Name, int Age, string Address);

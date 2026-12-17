@@ -1,29 +1,22 @@
-﻿using Microsoft.AspNetCore.Http;
-using Ork.Clients;
-using Ork.Models;
-using System;
-using System.Collections.Generic;
-using System.Text;
-using Tide.Asgard.AspNetCore.Authentication.Locking;
-using Tide.Asgard.AspNetCore.Authentication.mTLS;
-using Tide.Asgard.AspNetCore.Authentication.TokenExchange;
-using Tide.Asgard.Core;
+﻿using Ork.Clients;
+using Tide.Asgard.Core.Locking;
+using Tide.Asgard.Core.mTLS;
+using Tide.Asgard.Core.TokenExchange;
 
-namespace Tide.Asgard.AspNetCore.Authentication;
+namespace Tide.Asgard.Core;
 
-internal class AspAsgardService(
+internal class AsgardService(
 	TideClientManagerProvider tideClientManagerProvider,
 	IAsgardCache asgardCache,
-	IHttpContextAccessor httpContextAccessor,
+	ICallContextAccessor callContextAccessor,
 	ITokenExchangeService tokenExchangeService,
 	IHttpClientFactory httpClientFactory,
 	AsgardSettings asgardSettings
-	) : IAspAsgardService
+	) : IAsgardService
 {
-	public ILockContext CreateLockContext() => CreateLockContext(null);
 	public ILockContext CreateLockContext(string? clientIdForContext = null)
 	{
-		var context = new AspLockContext(asgardCache, tideClientManagerProvider, httpContextAccessor, tokenExchangeService, asgardSettings);
+		var context = new LockContext(asgardCache, tideClientManagerProvider, callContextAccessor, tokenExchangeService, asgardSettings);
 		if (clientIdForContext != null) context.ForClient(clientIdForContext);
 		return context;
 	}
@@ -31,14 +24,13 @@ internal class AspAsgardService(
 	public HttpClient GetHttpClient(string resourceClientId)
 	{
 		// checked here, so a bad id fails now rather than in the middle of a TLS handshake
-		if (!Utils.IsCertifiableClientId(resourceClientId))
+		if (!RealmCertificateValidation.IsCertifiableClientId(resourceClientId))
 			throw new ArgumentException($"'{resourceClientId}' is not a client id the realm CA certifies", nameof(resourceClientId));
 		return httpClientFactory.CreateClient($"{MTLSAsgardClientOptions.NAME_PREFIX}:{resourceClientId}");
 	}
 	public async Task<string> ExchangeContextTokenForApplicationToken(string? exchangeTargetClient = null)
 	{
-		var context = httpContextAccessor.HttpContext ?? throw new InvalidOperationException($"HTTP context is not available. Ensure {nameof(AspAsgardService)} is only used in Controllers");
-		var tokenId = context.User.GetTokenCacheId(exchangeTargetClient);
+		var tokenId = callContextAccessor.GetRequiredCallContext().User.GetTokenCacheId(exchangeTargetClient);
 		var token = await asgardCache.GetApplicationToken(tokenId);
 		if (token == null)
 		{

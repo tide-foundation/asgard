@@ -16,6 +16,7 @@ using System.Text;
 using Tide.Asgard.AspNetCore.Authentication.mTLS;
 using Tide.Asgard.AspNetCore.DPoP;
 using Tide.Asgard.AspNetCore.DPoP.EventHandlers;
+using Tide.Asgard.Core.mTLS;
 
 namespace Tide.Asgard.AspNetCore.Authentication.SetupHelpers;
 

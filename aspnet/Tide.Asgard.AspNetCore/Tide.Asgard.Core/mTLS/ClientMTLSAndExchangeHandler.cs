@@ -1,7 +1,6 @@
 using Cryptide.Key;
 using Cryptide.Signing;
 using Cryptide.Tools;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Ork.Clients.Providers;
@@ -9,15 +8,15 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Tide.Asgard.Core;
+using System.Text.Json.Nodes;
 
-namespace Tide.Asgard.AspNetCore.Authentication.mTLS;
+namespace Tide.Asgard.Core.mTLS;
 
 /// <summary>
 /// Lets a request to another resource through only when it can be made over mutual TLS: to an https url, by a resource
 /// that has its certificate to present.
 /// </summary>
-internal sealed class ClientMTLSAndExchangeHandler(string clientId, IHttpContextAccessor contextAccessor, IResourceKeyProvider keyProvider, CertificateRegisterSingleton register, ILogger<ClientMTLSAndExchangeHandler> logger) : DelegatingHandler
+internal sealed class ClientMTLSAndExchangeHandler(string clientId, ICallContextAccessor callContextAccessor, IResourceKeyProvider keyProvider, CertificateRegisterSingleton register, ILogger<ClientMTLSAndExchangeHandler> logger) : DelegatingHandler
 {
 	protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
 	{
@@ -72,16 +71,14 @@ internal sealed class ClientMTLSAndExchangeHandler(string clientId, IHttpContext
 	}
 	private async Task<string> EnsureBearerTokenPresent(HttpRequestMessage request)
 	{
-		var service = contextAccessor.HttpContext?.RequestServices.GetRequiredService<IAspAsgardService>()
-			?? throw new InvalidOperationException($"The Asgard client for '{clientId}' can only add a token inside an HTTP request.");
+		// this handler outlives the call it is sending for, so the service that exchanges that call's token is the call's own
+		var service = callContextAccessor.GetRequiredCallContext().Services.GetRequiredService<IAsgardService>();
 		var clientToken = await service.ExchangeContextTokenForApplicationToken(clientId);
 		request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", clientToken); // TODO: get the default scheme from the builder, not hardcode it
 		return clientToken;
 	}
 	private async Task<(string resourceDelegaton, string? tideDelegation)?> HandleResourceDelegation(HttpResponseMessage response, string bearer)
 	{
-		var context = contextAccessor.HttpContext ?? throw new InvalidOperationException($"The Asgard client for '{clientId}' can only handle resource delegation inside an HTTP request.");
-
 		if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && 
 			response.Headers.TryGetValues("Resource-Delegation-Key", out var resourceDelegationKey) &&
 			response.Headers.TryGetValues("Resource-Delegation-Challenge", out var delegationChallenge))
@@ -100,19 +97,19 @@ internal sealed class ClientMTLSAndExchangeHandler(string clientId, IHttpContext
 				// Create the signed delegation token using our resource P256 key
 				(var resourceKey, var tideKey) = keyProvider.GetResourceKey();
 				if (resourceKey.GetPublic().GetScheme().SchemeType != TideComponentSchemeType.P256) throw new Exception("Resource key type is not P256. Other key types are not supported");
-				var header = new Dictionary<string, object>
+				var header = new JsonObject
 				{
-					{ "alg", "ES256" },
-					{ "typ", "delegation+jwt" }
+					["alg"] = "ES256",
+					["typ"] = "delegation+jwt"
 				};
-				var payload = new Dictionary<string, object>
+				var payload = new JsonObject
 				{
-					{ "jti", Guid.NewGuid().ToString() },
-					{ "iat", Cryptide.Tools.Utils.GetEpochSeconds().ToString() },
-					{ "delegate_cnf", new { spt = SHA256.HashData(targetResourceKey.ToSubjectPublicKeyInfoBytes()).ToBase64String().Base64ToBase64Url()} },
-					{ "ath", SHA256.HashData(bearer.FromUTF8ToByteArray()).ToBase64String().Base64ToBase64Url() }
+					["jti"] = Guid.NewGuid().ToString(),
+					["iat"] = Cryptide.Tools.Utils.GetEpochSeconds().ToString(),
+					["delegate_cnf"] = new JsonObject { ["spt"] = SHA256.HashData(targetResourceKey.ToSubjectPublicKeyInfoBytes()).ToBase64String().Base64ToBase64Url() },
+					["ath"] = SHA256.HashData(bearer.FromUTF8ToByteArray()).ToBase64String().Base64ToBase64Url()
 				};
-				var unsignedToken = $"{JsonSerializer.Serialize(header).FromUTF8ToByteArray().ToBase64String().Base64ToBase64Url()}.{JsonSerializer.Serialize(payload).FromUTF8ToByteArray().ToBase64String().Base64ToBase64Url()}";
+				var unsignedToken = $"{header.ToJsonString().FromUTF8ToByteArray().ToBase64String().Base64ToBase64Url()}.{payload.ToJsonString().FromUTF8ToByteArray().ToBase64String().Base64ToBase64Url()}";
 				var resourceSignature = resourceKey.Sign(unsignedToken.FromUTF8ToByteArray()).ToBase64String().Base64ToBase64Url();
 				var signedDelegationToken = $"{unsignedToken}.{resourceSignature}";
 				// If Tide delegaton required too, provide it as well
