@@ -21,7 +21,6 @@ for each one before you use it, and never write comments that talk about "old" o
 | `aspnet/Tide.Asgard.AspNetCore/Examples/` | Example apps - see [examples-and-docker.md](references/examples-and-docker.md) |
 | `aspnet/Tide.Asgard.AspNetCore/Tide.Asgard.AspNetCore.Example/` | End-to-end sample: lock and unlock from a plain Vite page - see [examples-and-docker.md](references/examples-and-docker.md) |
 | `tests/aspnet/` | Playwright tests with their own test server; they need the local Tide stack (see its README) |
-| `src/`, root `package.json` | A separate TypeScript package (`asgard-tide`) - not covered here |
 | `README.md`, `GETTING_STARTED.md`, `USAGE.md`, `EXTENSION.md` | Docs. README diagrams are mermaid, rendered by GitHub |
 
 ## Rules - and why
