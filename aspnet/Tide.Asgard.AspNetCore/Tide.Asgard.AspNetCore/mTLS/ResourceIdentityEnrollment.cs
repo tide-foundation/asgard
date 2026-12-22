@@ -72,7 +72,7 @@ internal static class ResourceIdentityEnrollment
 			certificateRequest.CertificateExtensions.Add(new X509Extension(new Oid("2.5.29.72"), tideKey.ToSubjectPublicKeyInfoBytes(), critical: false)); // OID for subjectAltPublicKeyInfo
 
 			httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", enrollmentToken);
-			var enrollResponse = await httpClient.PostAsync(baseRealmUrl + "tide-server-identity/request" + DnsNamesQuery(configurationSection), new StringContent(certificateRequest.CreateSigningRequestPem()));
+			var enrollResponse = await httpClient.PostAsync(baseRealmUrl + "tide-server-identity/request", new StringContent(certificateRequest.CreateSigningRequestPem()));
 			if (!enrollResponse.IsSuccessStatusCode)
 			{
 				throw enrollResponse.StatusCode switch
@@ -151,23 +151,6 @@ internal static class ResourceIdentityEnrollment
 		{
 			throw new InvalidOperationException("Trust bundle public key does not match realm public key");
 		}
-	}
-
-	/// <summary>
-	/// The optional DNS names this resource asks to have in its certificate, from 'dns_names' in the Keycloak
-	/// configuration section as a comma-separated list. Tidecloak checks them against the realm's allowed suffixes and
-	/// refuses the request if any is outside them. Returns an empty string when none are configured, so the request is
-	/// unchanged.
-	/// </summary>
-	private static string DnsNamesQuery(IConfigurationSection configurationSection)
-	{
-		var configured = configurationSection["dns_names"];
-		if (string.IsNullOrWhiteSpace(configured)) return string.Empty;
-
-		var names = configured.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-		if (names.Length == 0) return string.Empty;
-
-		return "?dnsNames=" + Uri.EscapeDataString(string.Join(",", names));
 	}
 
 	/// <summary>
