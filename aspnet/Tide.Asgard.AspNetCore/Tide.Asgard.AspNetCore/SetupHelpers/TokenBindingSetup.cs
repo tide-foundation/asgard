@@ -83,6 +83,7 @@ public static class TokenBindingSetup
 			// filled in once enrollment is approved, so both callbacks read it per connection rather than now
 			var register = kestrel.ApplicationServices.GetService<CertificateRegisterSingleton>()
 				?? throw new InvalidOperationException($"{nameof(SupportMTLSBoundTokens)} needs AddAsgard, which enrolls the certificate the https endpoints present.");
+			var revocation = kestrel.ApplicationServices.GetRequiredService<RealmRevocationCache>();
 			var logger = kestrel.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RealmCertificateValidation));
 
 			// present this resource's enrolled certificate
@@ -91,7 +92,7 @@ public static class TokenBindingSetup
 			// only a caller with a client certificate from the realm CA gets through the handshake
 			https.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
 			https.ClientCertificateValidation = (certificate, _, _) =>
-				register.Current is { } credentials && RealmCertificateValidation.ValidateResourceClientCertificate(certificate, credentials, logger);
+				register.Current is { } credentials && RealmCertificateValidation.ValidateResourceClientCertificate(certificate, credentials, revocation, logger);
 			// the TLS stack checks the client certificate itself before the validation above runs - with revocation checks
 			// on, as Kestrel defaults to - so that check is taken off the network as well
 			https.OnAuthenticate = (_, ssl) => ssl.CertificateChainPolicy = RealmCertificateValidation.CreateHandshakeChainPolicy();

@@ -28,6 +28,7 @@ internal sealed class MTLSAsgardClientOptions : IConfigureNamedOptions<HttpClien
 			var register = builder.Services.GetRequiredService<CertificateRegisterSingleton>();
 			var httpContextAccessor = builder.Services.GetRequiredService<IHttpContextAccessor>();
 			var validationLogger = builder.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RealmCertificateValidation));
+			var revocation = builder.Services.GetRequiredService<RealmRevocationCache>();
 
 			// outermost first: Asgard-* headers out and Asgard errors back, then nothing leaves without mTLS
 			builder.AdditionalHandlers.Add(builder.Services.GetRequiredService<AsgardMessageHandler>());
@@ -41,7 +42,7 @@ internal sealed class MTLSAsgardClientOptions : IConfigureNamedOptions<HttpClien
 					// certificate from then on
 					LocalCertificateSelectionCallback = (_, _, _, _, _) => register.Current?.ClientCertificate!,
 					RemoteCertificateValidationCallback = (_, serverCertificate, _, _) =>
-						register.Current is { } credentials && RealmCertificateValidation.ValidateResourceServerCertificate(serverCertificate, credentials, clientId, validationLogger),
+						register.Current is { } credentials && RealmCertificateValidation.ValidateResourceServerCertificate(serverCertificate, credentials, revocation, clientId, validationLogger),
 					CertificateChainPolicy = RealmCertificateValidation.CreateHandshakeChainPolicy()
 				}
 			};
