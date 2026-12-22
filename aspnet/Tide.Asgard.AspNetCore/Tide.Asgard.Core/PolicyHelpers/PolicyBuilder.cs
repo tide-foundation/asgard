@@ -20,35 +20,42 @@ public class PolicyBuilder(string vendorId, string contractId)
 			policyParams);
 		return policy.ToBytes();
 	}
-	public void AddParameter(string name, string value)
+	public PolicyBuilder AddParameter(string name, string value)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(name, nameof(name));
 		ArgumentException.ThrowIfNullOrWhiteSpace(value, nameof(value));
 		_parameters[name] = value;
+		return this;
 	}
-	public void AddParameter(string name, int value)
+	public PolicyBuilder AddParameter(string name, int value)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(name, nameof(name));
 		_parameters[name] = value;
+		return this;
 	}
-	public void AllowPublicUse()
+	public PolicyBuilder AllowPublicUse()
 	{
 		allowPublicUse = true;
+		return this;
 	}
-	public void BypassExplicitUserConsent()
+	public PolicyBuilder BypassExplicitUserConsent()
 	{
 		bypassExplicitUserConsent = true;
+		return this;
 	}
-	public void UseForEncyption()
+	public PolicyBuilder UseForEncyption()
 	{
 		allowedModelIds.Add("PolicyEnabledEncryption:1");
+		return this;
 	}
-	public void UseForDecryption()
+	public PolicyBuilder UseForDecryption()
 	{
 		allowedModelIds.Add("PolicyEnabledDecryption:1");
+		return this;
 	}
-	public void UseForSigning(string modelId)
+	public PolicyBuilder UseForSigning(string modelId)
 	{
 		allowedModelIds.Add(modelId);
+		return this;
 	}
 }
