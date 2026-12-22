@@ -19,7 +19,7 @@ internal static class RealmCertificateValidation
 	/// Validates Tidecloak's server certificate: it has to be issued by the realm's root CA, for TLS server
 	/// authentication, to Tidecloak - CN=realm_{<paramref name="realm"/>} - and cover the host in the request url.
 	/// </summary>
-	internal static bool ValidateTidecloakCertificate(X509Certificate? serverCertificate, SslPolicyErrors errors, CertificateRegisterSingleton.ResourceCredentials credentials, string realm, ILogger logger)
+	internal static bool ValidateTidecloakCertificate(X509Certificate? serverCertificate, SslPolicyErrors errors, CertificateRegisterSingleton.ResourceCredentials credentials, RealmRevocationCache revocation, string realm, ILogger logger)
 	{
 		bool Reject(string reason)
 		{
@@ -40,6 +40,9 @@ internal static class RealmCertificateValidation
 		if (!trustBundleChain.Build(serverCertificateCopy))
 			return Reject($"it is not a server certificate issued by the realm trust bundle ({DescribeStatus(trustBundleChain)})");
 
+		if (!revocation.IsAcceptable(serverCertificateCopy, DateTimeOffset.UtcNow, out var revocationReason))
+			return Reject(revocationReason);
+
 		var expectedSubject = $"CN=realm_{realm}";
 		if (serverCertificateCopy.SubjectName.Name != expectedSubject)
 			return Reject($"it was issued to '{serverCertificateCopy.SubjectName.Name}', not to {expectedSubject}");
@@ -52,7 +55,7 @@ internal static class RealmCertificateValidation
 	/// authentication, to the resource that was meant to be called - CN=client_{<paramref name="clientId"/>}. Resource
 	/// certificates carry no DNS names, so the identity the realm CA signed is checked instead of the request's host.
 	/// </summary>
-	internal static bool ValidateResourceServerCertificate(X509Certificate? serverCertificate, CertificateRegisterSingleton.ResourceCredentials credentials, string clientId, ILogger logger)
+	internal static bool ValidateResourceServerCertificate(X509Certificate? serverCertificate, CertificateRegisterSingleton.ResourceCredentials credentials, RealmRevocationCache revocation, string clientId, ILogger logger)
 	{
 		// the realm CA only certifies client ids of this shape, so one outside it is a mistake in the caller - and could
 		// otherwise smuggle extra attributes into the subject compared below
@@ -80,6 +83,9 @@ internal static class RealmCertificateValidation
 		if (!trustBundleChain.Build(serverCertificateCopy))
 			return Reject($"it is not a server certificate issued by the realm trust bundle ({DescribeStatus(trustBundleChain)})");
 
+		if (!revocation.IsAcceptable(serverCertificateCopy, DateTimeOffset.UtcNow, out var revocationReason))
+			return Reject(revocationReason);
+
 		// The realm CA only signs a resource's request when its subject is exactly CN=client_<the attested client id>, so
 		// the subject names the resource. The CA also signs Tidecloak's own server certificate, CN=realm_<name>, which
 		// the client_ prefix keeps out.
@@ -95,7 +101,7 @@ internal static class RealmCertificateValidation
 	/// TLS client authentication. Which resource it belongs to is not decided here - a certificate-bound token sent on the
 	/// connection is checked against this exact certificate separately.
 	/// </summary>
-	internal static bool ValidateResourceClientCertificate(X509Certificate2 clientCertificate, CertificateRegisterSingleton.ResourceCredentials credentials, ILogger logger)
+	internal static bool ValidateResourceClientCertificate(X509Certificate2 clientCertificate, CertificateRegisterSingleton.ResourceCredentials credentials, RealmRevocationCache revocation, ILogger logger)
 	{
 		using var trustBundleChain = CreateRealmChain(credentials.TrustBundle);
 		// the realm CA issues resource certificates for TLS server and client authentication, and this one is acting as a
@@ -104,13 +110,22 @@ internal static class RealmCertificateValidation
 		// Nothing is added to the ExtraStore: the realm CA is pathlen 0, so it signs every resource certificate itself and
 		// there is no intermediate to bring in.
 
-		if (trustBundleChain.Build(clientCertificate)) return true;
+		if (!trustBundleChain.Build(clientCertificate))
+		{
+			// anyone who can reach the port gets this far, so it is a debug line only - as are the failed handshakes Kestrel
+			// logs itself
+			if (logger.IsEnabled(LogLevel.Debug))
+				logger.LogDebug("Rejected the client certificate {Thumbprint}: it is not a client certificate issued by the realm trust bundle ({ChainStatus})", clientCertificate.Thumbprint, DescribeStatus(trustBundleChain));
+			return false;
+		}
 
-		// anyone who can reach the port gets this far, so it is a debug line only - as are the failed handshakes Kestrel
-		// logs itself
-		if (logger.IsEnabled(LogLevel.Debug))
-			logger.LogDebug("Rejected the client certificate {Thumbprint}: it is not a client certificate issued by the realm trust bundle ({ChainStatus})", clientCertificate.Thumbprint, DescribeStatus(trustBundleChain));
-		return false;
+		if (!revocation.IsAcceptable(clientCertificate, DateTimeOffset.UtcNow, out var revocationReason))
+		{
+			logger.LogWarning("Rejected the client certificate {Thumbprint}: {Reason}", clientCertificate.Thumbprint, revocationReason);
+			return false;
+		}
+
+		return true;
 	}
 
 	/// <summary>
@@ -125,10 +140,11 @@ internal static class RealmCertificateValidation
 	};
 
 	/// <summary>
-	/// A chain that trusts the realm's root CA and nothing else, and never goes to the network: the realm CA publishes no
-	/// CRL/OCSP endpoint, so a revocation check would only ever fail as unknown, and it signs every certificate itself, so
-	/// there is no intermediate to download. An issuer url in a certificate a peer sends would only have this resource
-	/// make requests on the peer's behalf - and hold the handshake while they time out.
+	/// A chain that trusts the realm's root CA and nothing else, and never goes to the network. Revocation is not checked
+	/// here: it is checked against the realm's own CRL by <see cref="RealmRevocationCache"/>, which is refreshed in the
+	/// background, so a handshake never waits on a fetch. The chain does not download issuers either: the realm CA signs
+	/// every certificate itself, so there is no intermediate to fetch, and an issuer url in a certificate a peer sends
+	/// would only have this resource make requests on the peer's behalf - and hold the handshake while they time out.
 	/// </summary>
 	private static X509Chain CreateRealmChain(X509Certificate2 trustBundle)
 	{

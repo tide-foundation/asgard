@@ -83,6 +83,16 @@ internal static class MTLSClientSetup
 			Port = 8443
 		}.Uri;
 
+		// the realm's revocation list, kept current in the background so the handshake callbacks never fetch it
+		services.AddSingleton<RealmRevocationCache>();
+		var crlUri = new Uri($"{baseRealmUrl.TrimEnd('/')}/realms/{Uri.EscapeDataString(realm)}/tide-server-identity/crl.der");
+		services.AddHostedService(serviceProvider => new RealmRevocationRefresher(
+			serviceProvider.GetRequiredService<CertificateRegisterSingleton>(),
+			serviceProvider.GetRequiredService<RealmRevocationCache>(),
+			serviceProvider.GetRequiredService<IHttpClientFactory>(),
+			crlUri,
+			serviceProvider.GetRequiredService<ILogger<RealmRevocationRefresher>>()));
+
 		services.AddHttpClient("Tidecloak", client =>
 		{
 			client.BaseAddress = realmUri;
@@ -93,6 +103,7 @@ internal static class MTLSClientSetup
 		.ConfigurePrimaryHttpMessageHandler(serviceProvider =>
 		{
 			var register = serviceProvider.GetRequiredService<CertificateRegisterSingleton>();
+			var revocation = serviceProvider.GetRequiredService<RealmRevocationCache>();
 			var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RealmCertificateValidation));
 			return new SocketsHttpHandler
 			{
@@ -100,7 +111,7 @@ internal static class MTLSClientSetup
 				{
 					LocalCertificateSelectionCallback = (_, _, _, _, _) => register.Current?.ClientCertificate!,
 					RemoteCertificateValidationCallback = (_, serverCertificate, _, errors) =>
-						register.Current is { } credentials && ValidateTidecloakCertificate(serverCertificate, errors, credentials, realm, logger),
+						register.Current is { } credentials && ValidateTidecloakCertificate(serverCertificate, errors, credentials, revocation, realm, logger),
 					CertificateChainPolicy = CreateHandshakeChainPolicy()
 				}
 			};
